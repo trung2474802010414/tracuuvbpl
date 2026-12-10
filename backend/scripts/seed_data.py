@@ -1737,7 +1737,7 @@ async def seed_database() -> None:
                     "và xử lý kỷ luật lao động."
                 ),
             }
-            labor_doc_id = await insert_document_and_clauses(
+            await insert_document_and_clauses(
                 conn, labor_doc_meta, labor_clauses, labor_embeddings
             )
 
@@ -1766,7 +1766,7 @@ async def seed_database() -> None:
                     "xe ô tô, xe mô tô, xe gắn máy vi phạm quy tắc giao thông đường bộ."
                 ),
             }
-            decree_doc_id = await insert_document_and_clauses(
+            await insert_document_and_clauses(
                 conn, decree_doc_meta, decree_168_clauses, decree_embeddings
             )
 
@@ -1794,66 +1794,6 @@ async def seed_database() -> None:
                     extra_doc["issuing_body"],
                     len(extra_clauses),
                 )
-
-            # 4. Tạo sẵn 2 ghi chú mẫu trong Workspace để người dùng trải nghiệm ngay tính năng Xuất Word (.docx)
-            existing_notes_count = await conn.fetchval(
-                "SELECT COUNT(*) FROM workspace_notes WHERE user_id = 1;"
-            )
-            if existing_notes_count == 0:
-                sample_clause_1 = await conn.fetchrow(
-                    """
-                    SELECT id, content_raw FROM legal_clauses
-                    WHERE document_id = $1 AND article_number = 6 AND clause_number = 3;
-                    """,
-                    decree_doc_id,
-                )
-                sample_clause_2 = await conn.fetchrow(
-                    """
-                    SELECT id, content_raw FROM legal_clauses
-                    WHERE document_id = $1 AND article_number = 35 AND clause_number = 2;
-                    """,
-                    labor_doc_id,
-                )
-
-                if sample_clause_1:
-                    await conn.execute(
-                        """
-                        INSERT INTO workspace_notes (
-                            user_id, clause_id, doc_number, article_label, clause_excerpt, user_note, tags
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7);
-                        """,
-                        1,
-                        sample_clause_1["id"],
-                        "168/2024/NĐ-CP",
-                        "Khoản 3 Điều 6 - Xử phạt ô tô vượt đèn đỏ & đi ngược chiều",
-                        sample_clause_1["content_raw"],
-                        (
-                            "Từ ngày 01/01/2025, mức phạt đối với ô tô vượt đèn đỏ tăng mạnh từ 4-6 triệu đồng "
-                            "(theo Nghị định 100/2019/NĐ-CP) lên 18-20 triệu đồng, đồng thời áp dụng trừ 04 điểm GPLX "
-                            "(hoặc phạt 30-40 triệu đồng và trừ 10 điểm nếu gây tai nạn theo điểm b khoản 5 Điều 6)."
-                        ),
-                        ["Giao thông", "Vượt đèn đỏ", "Trừ điểm GPLX"],
-                    )
-
-                if sample_clause_2:
-                    await conn.execute(
-                        """
-                        INSERT INTO workspace_notes (
-                            user_id, clause_id, doc_number, article_label, clause_excerpt, user_note, tags
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7);
-                        """,
-                        1,
-                        sample_clause_2["id"],
-                        "45/2019/QH14",
-                        "Khoản 2 Điều 35 - Người lao động nghỉ việc không cần báo trước",
-                        sample_clause_2["content_raw"],
-                        (
-                            "Điểm mới quan trọng của Bộ luật Lao động 2019 so với Bộ luật 2012: Khi bị nợ lương, "
-                            "bố trí sai công việc hoặc bị quấy rối/ngược đãi, người lao động được quyền nghỉ ngay lập tức "
-                            "mà không cần báo trước 03 ngày làm việc."
-                        ),
-                        ["Lao động", "Chấm dứt HĐLĐ", "Bảo vệ NLĐ"],
-                    )
 
         logger.info(
             "HOÀN TẤT SEED DATA! Đã nạp tổng cộng %d văn bản pháp luật với %d điều khoản.",

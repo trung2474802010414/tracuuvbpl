@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
@@ -136,36 +136,3 @@ class SearchResponse(BaseModel):
     issuing_body_filter: Optional[str] = None
     total: int
     results: List[SearchResultItem]
-
-
-class WorkspaceNoteCreate(BaseModel):
-    """Payload tạo mới một ghi chú điều khoản trong Workspace."""
-
-    clause_id: Optional[int] = None
-    doc_number: str = Field(..., min_length=1, max_length=100)
-    article_label: str = Field(..., min_length=1, max_length=255)
-    clause_excerpt: str = Field(..., min_length=1)
-    user_note: str = Field(..., min_length=1)
-    tags: List[str] = Field(default_factory=list)
-
-
-class WorkspaceNoteUpdate(BaseModel):
-    """Payload cập nhật ghi chú trong Workspace."""
-
-    user_note: str = Field(..., min_length=1)
-    tags: Optional[List[str]] = None
-
-
-class WorkspaceNoteOut(BaseModel):
-    """Thông tin một ghi chú nghiên cứu đã lưu trong Workspace."""
-
-    id: int
-    user_id: int
-    clause_id: Optional[int] = None
-    doc_number: str
-    article_label: str
-    clause_excerpt: str
-    user_note: str
-    tags: List[str] = Field(default_factory=list)
-    created_at: datetime
-    updated_at: datetime

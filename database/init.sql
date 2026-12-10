@@ -6,22 +6,7 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
--- 1. Bảng người dùng (Users)
-CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
-    username VARCHAR(100) UNIQUE NOT NULL,
-    full_name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    role VARCHAR(50) NOT NULL DEFAULT 'researcher',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- Khởi tạo tài khoản mặc định cho Workspace cá nhân
-INSERT INTO users (id, username, full_name, email, role)
-VALUES (1, 'legal_researcher', 'Chuyên viên Pháp chế', 'researcher@smartlegal.vn', 'researcher')
-ON CONFLICT (id) DO NOTHING;
-
--- 2. Bảng văn bản quy phạm pháp luật (Legal Documents - Chuẩn lược đồ thuộc tính Thư Viện Pháp Luật)
+-- 1. Bảng văn bản quy phạm pháp luật (Legal Documents - Chuẩn lược đồ thuộc tính Thư Viện Pháp Luật)
 CREATE TABLE IF NOT EXISTS legal_documents (
     id SERIAL PRIMARY KEY,
     doc_number VARCHAR(100) UNIQUE NOT NULL,
@@ -108,20 +93,3 @@ CREATE INDEX IF NOT EXISTS idx_legal_clauses_embedding_hnsw
 
 CREATE INDEX IF NOT EXISTS idx_legal_clauses_doc_article_clause
     ON legal_clauses (document_id, article_number, clause_number);
-
--- 6. Bảng ghi chú nghiên cứu cá nhân (Workspace Notes)
-CREATE TABLE IF NOT EXISTS workspace_notes (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
-    clause_id INTEGER REFERENCES legal_clauses(id) ON DELETE SET NULL,
-    doc_number VARCHAR(100) NOT NULL,
-    article_label VARCHAR(255) NOT NULL,
-    clause_excerpt TEXT NOT NULL,
-    user_note TEXT NOT NULL,
-    tags TEXT[] NOT NULL DEFAULT '{}',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX IF NOT EXISTS idx_workspace_notes_user_id
-    ON workspace_notes (user_id, created_at DESC);

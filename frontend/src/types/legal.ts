@@ -114,28 +114,6 @@ export interface SearchResponse {
   results: SearchResultItem[];
 }
 
-export interface WorkspaceNote {
-  id: number;
-  user_id: number;
-  clause_id?: number | null;
-  doc_number: string;
-  article_label: string;
-  clause_excerpt: string;
-  user_note: string;
-  tags: string[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface WorkspaceNoteCreatePayload {
-  clause_id?: number | null;
-  doc_number: string;
-  article_label: string;
-  clause_excerpt: string;
-  user_note: string;
-  tags: string[];
-}
-
 export interface IngestStatusReport {
   scheduler_active: boolean;
   interval_minutes: number;

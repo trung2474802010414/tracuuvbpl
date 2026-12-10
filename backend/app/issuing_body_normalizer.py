@@ -1,7 +1,7 @@
 """Chuẩn hóa tên Cơ quan ban hành & Số ký hiệu văn bản pháp luật Việt Nam.
 
 Dùng chung cho quá trình làm sạch CSDL hiện tại và mọi luồng nạp/cập nhật dữ liệu mới
-(`auto_ingest.py`, `turbo_ingest.py`, `import_corpus.py`, `search.py`).
+(`auto_ingest.py`, `turbo_ingest.py`, `search.py`).
 """
 
 from __future__ import annotations

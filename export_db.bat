@@ -10,7 +10,7 @@ echo   (Qua trinh nen ~6.3 GB xuong con ~1.5 GB co the mat 2 - 5 phut...)
 echo ============================================================================
 echo.
 
-docker exec smart_legal_postgres pg_dump -U legal_admin -d legal_db -Fc -Z 6 -f /tmp/legal_db.dump
+docker exec smart_legal_postgres pg_dump -U legal_admin -d legal_db -T workspace_notes -T users -Fc -Z 6 -f /tmp/legal_db.dump
 if %ERRORLEVEL% NEQ 0 (
     echo [!] Loi khi chay pg_dump. Hay dam bao Docker va smart_legal_postgres dang bat!
     pause

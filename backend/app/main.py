@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from app.database import db_manager
 from app.embedder import get_embedder
 from app.ingest_scheduler import ingest_scheduler
-from app.routers import documents, search, workspace
+from app.routers import documents, search
 
 load_dotenv()
 
@@ -48,7 +48,7 @@ app = FastAPI(
     description=(
         "Hệ thống Tra cứu và Nghiên cứu Văn bản Pháp luật Thông minh: "
         "Hybrid Search (pgvector BAAI/bge-m3 + PostgreSQL FTS RRF), "
-        "Cây mục lục & Xem trước dẫn chiếu chéo, Diff Viewer và Workspace xuất báo cáo Word (.docx)."
+        "Cây mục lục & Xem trước dẫn chiếu chéo và Sửa đổi bổ sung (Diff Viewer)."
     ),
     version="1.0.0",
     lifespan=lifespan,
@@ -73,7 +73,6 @@ app.add_middleware(
 # Đăng ký các Routers
 app.include_router(search.router, prefix="/api", tags=["Hybrid Search"])
 app.include_router(documents.router, prefix="/api", tags=["Legal Documents & Clauses"])
-app.include_router(workspace.router, prefix="/api", tags=["Research Workspace"])
 
 
 @app.get("/api/health", tags=["System"])

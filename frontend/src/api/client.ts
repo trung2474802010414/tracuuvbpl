@@ -10,8 +10,6 @@ import type {
   LegalDocument,
   LegalDocumentDetail,
   SearchResponse,
-  WorkspaceNote,
-  WorkspaceNoteCreatePayload,
 } from "../types/legal";
 
 const API_BASE_URL =
@@ -133,76 +131,7 @@ export async function lookupReferencedClause(params: {
 }
 
 /**
- * 5. Lấy danh sách ghi chú trong Workspace
- */
-export async function fetchWorkspaceNotes(): Promise<WorkspaceNote[]> {
-  const response = await apiClient.get<WorkspaceNote[]>("/workspace");
-  return response.data;
-}
-
-/**
- * 6. Lưu điều luật & ghi chú mới vào Workspace
- */
-export async function createWorkspaceNote(
-  payload: WorkspaceNoteCreatePayload
-): Promise<WorkspaceNote> {
-  const response = await apiClient.post<WorkspaceNote>("/workspace", payload);
-  return response.data;
-}
-
-/**
- * 7. Cập nhật ghi chú trong Workspace
- */
-export async function updateWorkspaceNote(
-  noteId: number,
-  payload: { user_note: string; tags?: string[] }
-): Promise<WorkspaceNote> {
-  const response = await apiClient.put<WorkspaceNote>(
-    `/workspace/${noteId}`,
-    payload
-  );
-  return response.data;
-}
-
-/**
- * 8. Xóa ghi chú khỏi Workspace
- */
-export async function deleteWorkspaceNote(
-  noteId: number
-): Promise<{ deleted: boolean; id: number }> {
-  const response = await apiClient.delete<{ deleted: boolean; id: number }>(
-    `/workspace/${noteId}`
-  );
-  return response.data;
-}
-
-/**
- * 9. Xuất toàn bộ ghi chú trong Workspace ra file Word (.docx)
- */
-export async function exportWorkspaceDocx(): Promise<void> {
-  const response = await apiClient.get("/workspace/export-docx", {
-    responseType: "blob",
-  });
-
-  const blob = new Blob([response.data], {
-    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  });
-  const downloadUrl = window.URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = downloadUrl;
-  const dateTag = new Date().toISOString().slice(0, 10);
-  link.setAttribute(
-    "download",
-    `Bao_Cao_Nghien_Cuu_Phap_Luat_${dateTag}.docx`
-  );
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(downloadUrl);
-}
-
-/**
- * 10. Lấy báo cáo tiến độ nạp dữ liệu tự động (30 phút/lần) và thống kê kho văn bản
+ * 5. Lấy báo cáo tiến độ nạp dữ liệu tự động và thống kê kho văn bản
  */
 export async function fetchIngestStatus(): Promise<IngestStatusReport> {
   const response = await apiClient.get<IngestStatusReport>("/ingest/status");
