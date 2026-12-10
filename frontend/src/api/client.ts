@@ -1,0 +1,305 @@
+/**
+ * Axios Client gọi Backend FastAPI
+ */
+
+import axios from "axios";
+import type {
+  ClauseLookupResponse,
+  IngestStatusReport,
+  LegalClause,
+  LegalDocument,
+  LegalDocumentDetail,
+  SearchResponse,
+  WorkspaceNote,
+  WorkspaceNoteCreatePayload,
+} from "../types/legal";
+
+const API_BASE_URL =
+  (import.meta as unknown as { env?: Record<string, string> }).env
+    ?.VITE_API_BASE_URL || "http://localhost:8000/api";
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 120000,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+/**
+ * 1. Hybrid Search chuẩn CSDL Quốc gia vbpl.vn + AI BAAI/bge-m3 RRF
+ */
+export async function searchLegalClauses(params: {
+  q: string;
+  doc_type?: string;
+  issuing_body?: string;
+  status?: string;
+  field_sector?: string;
+  db_level?: "all" | "central" | "local";
+  province?: string;
+  issued_from?: string;
+  issued_to?: string;
+  effective_from?: string;
+  effective_to?: string;
+  expired_from?: string;
+  expired_to?: string;
+  search_in?: "all" | "content" | "title" | "doc_number";
+  match_mode?: "contains_words" | "exact_phrase" | "ai_hybrid";
+  sort_by?: "relevance" | "issued_desc" | "issued_asc" | "effective_desc";
+  limit?: number;
+}): Promise<SearchResponse> {
+  const response = await apiClient.get<SearchResponse>("/search", {
+    params: {
+      q: params.q,
+      doc_type:
+        params.doc_type && params.doc_type !== "ALL"
+          ? params.doc_type
+          : undefined,
+      issuing_body:
+        params.issuing_body && params.issuing_body !== "ALL"
+          ? params.issuing_body
+          : undefined,
+      status:
+        params.status && params.status !== "ALL" ? params.status : undefined,
+      field_sector:
+        params.field_sector && params.field_sector !== "ALL"
+          ? params.field_sector
+          : undefined,
+      db_level:
+        params.db_level && params.db_level !== "all"
+          ? params.db_level
+          : undefined,
+      province: params.province || undefined,
+      issued_from: params.issued_from || undefined,
+      issued_to: params.issued_to || undefined,
+      effective_from: params.effective_from || undefined,
+      effective_to: params.effective_to || undefined,
+      expired_from: params.expired_from || undefined,
+      expired_to: params.expired_to || undefined,
+      search_in: params.search_in ?? "all",
+      match_mode: params.match_mode ?? "contains_words",
+      sort_by: params.sort_by ?? "relevance",
+      limit: params.limit ?? 80,
+    },
+  });
+  return response.data;
+}
+
+/**
+ * 2. Lấy danh sách văn bản quy phạm pháp luật
+ */
+export async function fetchDocuments(
+  docType?: string
+): Promise<LegalDocument[]> {
+  const response = await apiClient.get<LegalDocument[]>("/documents", {
+    params: {
+      doc_type: docType && docType !== "ALL" ? docType : undefined,
+    },
+  });
+  return response.data;
+}
+
+/**
+ * 3. Lấy cấu trúc toàn văn Chương -> Điều -> Khoản của một văn bản
+ */
+export async function fetchDocumentDetail(
+  docId: number
+): Promise<LegalDocumentDetail> {
+  const response = await apiClient.get<LegalDocumentDetail>(
+    `/documents/${docId}`
+  );
+  return response.data;
+}
+
+/**
+ * 4. Tra cứu điều khoản được dẫn chiếu chéo (phục vụ Tooltip / Popover khi click/hover .legal-ref)
+ */
+export async function lookupReferencedClause(params: {
+  doc_number: string;
+  article: number;
+  clause?: number | null;
+}): Promise<ClauseLookupResponse> {
+  const response = await apiClient.get<ClauseLookupResponse>(
+    "/clauses/lookup",
+    {
+      params: {
+        doc_number: params.doc_number,
+        article: params.article,
+        clause: params.clause || undefined,
+      },
+    }
+  );
+  return response.data;
+}
+
+/**
+ * 5. Lấy danh sách ghi chú trong Workspace
+ */
+export async function fetchWorkspaceNotes(): Promise<WorkspaceNote[]> {
+  const response = await apiClient.get<WorkspaceNote[]>("/workspace");
+  return response.data;
+}
+
+/**
+ * 6. Lưu điều luật & ghi chú mới vào Workspace
+ */
+export async function createWorkspaceNote(
+  payload: WorkspaceNoteCreatePayload
+): Promise<WorkspaceNote> {
+  const response = await apiClient.post<WorkspaceNote>("/workspace", payload);
+  return response.data;
+}
+
+/**
+ * 7. Cập nhật ghi chú trong Workspace
+ */
+export async function updateWorkspaceNote(
+  noteId: number,
+  payload: { user_note: string; tags?: string[] }
+): Promise<WorkspaceNote> {
+  const response = await apiClient.put<WorkspaceNote>(
+    `/workspace/${noteId}`,
+    payload
+  );
+  return response.data;
+}
+
+/**
+ * 8. Xóa ghi chú khỏi Workspace
+ */
+export async function deleteWorkspaceNote(
+  noteId: number
+): Promise<{ deleted: boolean; id: number }> {
+  const response = await apiClient.delete<{ deleted: boolean; id: number }>(
+    `/workspace/${noteId}`
+  );
+  return response.data;
+}
+
+/**
+ * 9. Xuất toàn bộ ghi chú trong Workspace ra file Word (.docx)
+ */
+export async function exportWorkspaceDocx(): Promise<void> {
+  const response = await apiClient.get("/workspace/export-docx", {
+    responseType: "blob",
+  });
+
+  const blob = new Blob([response.data], {
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  });
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  const dateTag = new Date().toISOString().slice(0, 10);
+  link.setAttribute(
+    "download",
+    `Bao_Cao_Nghien_Cuu_Phap_Luat_${dateTag}.docx`
+  );
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(downloadUrl);
+}
+
+/**
+ * 10. Lấy báo cáo tiến độ nạp dữ liệu tự động (30 phút/lần) và thống kê kho văn bản
+ */
+export async function fetchIngestStatus(): Promise<IngestStatusReport> {
+  const response = await apiClient.get<IngestStatusReport>("/ingest/status");
+  return response.data;
+}
+
+/**
+ * 11. Kích hoạt quét và nạp thêm văn bản ngay lập tức
+ */
+export async function triggerImmediateIngest(
+  maxDocs: number = 30
+): Promise<{ status: string; message: string }> {
+  const response = await apiClient.post<{ status: string; message: string }>(
+    "/ingest/trigger",
+    null,
+    { params: { max_docs: maxDocs } }
+  );
+  return response.data;
+}
+
+/**
+ * 11b. Kích hoạt Nạp Siêu Tốc 2 Pha (Turbo Bulk Ingest):
+ * Tải song song đa luồng toàn văn Luật, Nghị định xử phạt VPHC & văn bản mới, ghi hàng loạt vào DB.
+ */
+export async function triggerTurboIngest(
+  maxDocs: number = 150,
+  priorityPenalties: boolean = true
+): Promise<{ status: string; message: string }> {
+  const response = await apiClient.post<{ status: string; message: string }>(
+    "/ingest/turbo",
+    null,
+    {
+      params: {
+        max_docs: maxDocs,
+        priority_penalties: priorityPenalties,
+      },
+    }
+  );
+  return response.data;
+}
+
+/**
+ * 11c. Lấy danh sách gọn nhẹ các điều khoản có lịch sử sửa đổi cho DiffViewer (tránh tải nặng toàn bộ kho)
+ */
+export async function fetchDiffPresetClauses(
+  limit: number = 120
+): Promise<LegalClause[]> {
+  const response = await apiClient.get<LegalClause[]>("/clauses/diff-presets", {
+    params: { limit },
+  });
+  return response.data;
+}
+
+export async function fetchDiffHistoryDocIds(): Promise<{
+  document_ids: number[];
+  total_docs: number;
+  total_clauses: number;
+}> {
+  const response = await apiClient.get<{
+    document_ids: number[];
+    total_docs: number;
+    total_clauses: number;
+  }>("/documents/diff-history-ids");
+  return response.data;
+}
+
+/**
+ * 12. Thay đổi số phút của chu kỳ tự động nạp dữ liệu (ví dụ: 1 phút, 2 phút, 5 phút, 15 phút, 30 phút)
+ */
+export async function updateIngestInterval(
+  minutes: number
+): Promise<{
+  status: string;
+  interval_minutes: number;
+  next_sync_at: string;
+  message: string;
+}> {
+  const response = await apiClient.post<{
+    status: string;
+    interval_minutes: number;
+    next_sync_at: string;
+    message: string;
+  }>("/ingest/interval", null, { params: { minutes } });
+  return response.data;
+}
+
+export async function updateIngestBatchSize(
+  batchSize: number
+): Promise<{
+  status: string;
+  batch_size: number;
+  message: string;
+}> {
+  const response = await apiClient.post<{
+    status: string;
+    batch_size: number;
+    message: string;
+  }>("/ingest/batch-size", null, { params: { batch_size: batchSize } });
+  return response.data;
+}
