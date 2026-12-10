@@ -28,10 +28,9 @@ if "%CF_BIN%"=="" (
 )
 
 echo [i] Dam bao ban da chay start_platform.bat (Backend Port 8000 dang bat).
-echo [i] Dang khoi tao duong dan HTTPS cong khai tro ve http://localhost:8000 ...
-echo [i] Doi vai giay de hien link dang: https://xxxx-xxxx.trycloudflare.com
+echo [i] Dang ket noi Cloudflare Tunnel co dinh: https://tracuuvbpl.id.vn -> http://localhost:8000
 echo     (Giu cua so nay mo trong suot thoi gian chia se web)
 echo.
 
-"%CF_BIN%" tunnel --url http://localhost:8000
+"%CF_BIN%" tunnel run --url http://localhost:8000 tracuuvbpl
 pause

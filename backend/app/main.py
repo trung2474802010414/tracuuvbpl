@@ -64,7 +64,7 @@ allowed_origins = [origin.strip() for origin in cors_origins_env.split(",") if o
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins or ["*"],
-    allow_origin_regex=r"https://.*\.trycloudflare\.com",
+    allow_origin_regex=r"https://(.*\.trycloudflare\.com|(www\.)?tracuuvbpl\.id\.vn)",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
