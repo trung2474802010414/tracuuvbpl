@@ -21,6 +21,7 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+cloudflared/
 
 # Runtime state, data dumps & logs
 backend/data/ingest_checkpoint.json

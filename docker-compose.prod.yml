@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: smart_legal_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: legal_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-legal_password_123}
+      POSTGRES_DB: legal_db
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legal_admin -d legal_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smart_legal_backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://legal_admin:${POSTGRES_PASSWORD:-legal_password_123}@postgres:5432/legal_db
+      EMBEDDING_MODEL_NAME: BAAI/bge-m3
+      EMBEDDING_DIM: "1024"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ingest_data:/workspace/backend/data
+      - hf_cache:/root/.cache/huggingface
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: smart_legal_tunnel
+    restart: always
+    depends_on:
+      - backend
+    command: >
+      tunnel --no-autoupdate
+      --credentials-file /etc/cloudflared/tunnel.json
+      run --url http://backend:8000 tracuuvbpl
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+
+volumes:
+  pgdata:
+  ingest_data:
+  hf_cache:
