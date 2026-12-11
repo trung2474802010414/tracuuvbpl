@@ -4,7 +4,10 @@
 
 import axios from "axios";
 import type {
+  ChatSessionDetail,
+  ChatSessionSummary,
   ClauseLookupResponse,
+  ExpertConfigInfo,
   IngestStatusReport,
   LegalClause,
   LegalDocument,
@@ -230,5 +233,155 @@ export async function updateIngestBatchSize(
     batch_size: number;
     message: string;
   }>("/ingest/batch-size", null, { params: { batch_size: batchSize } });
+  return response.data;
+}
+
+/**
+ * 9. Hệ thống Chatbox Tư vấn Pháp luật AI (PostgreSQL RAG + Gemini) & Chat Trực tiếp với Chuyên gia
+ */
+export async function fetchVisitorChatSession(
+  sessionId: string,
+  markRead: boolean = true
+): Promise<ChatSessionDetail> {
+  const response = await apiClient.get<ChatSessionDetail>(
+    `/chat/session/${encodeURIComponent(sessionId)}`,
+    { params: { mark_read: markRead } }
+  );
+  return response.data;
+}
+
+export async function sendVisitorChatMessage(payload: {
+  session_id: string;
+  message: string;
+  visitor_name?: string;
+  visitor_contact?: string;
+}): Promise<ChatSessionDetail> {
+  const response = await apiClient.post<ChatSessionDetail>(
+    "/chat/message",
+    payload
+  );
+  return response.data;
+}
+
+export async function requestExpertHandover(payload: {
+  session_id: string;
+  action: "request_expert" | "return_to_ai";
+  visitor_name?: string;
+  visitor_contact?: string;
+  note?: string;
+}): Promise<ChatSessionDetail> {
+  const response = await apiClient.post<ChatSessionDetail>(
+    "/chat/handover",
+    payload
+  );
+  return response.data;
+}
+
+export async function loginExpertConsole(password: string): Promise<{
+  authenticated: boolean;
+  token: string;
+  ai_ready: boolean;
+  masked_api_key: string;
+  gemini_model: string;
+}> {
+  const response = await apiClient.post<{
+    authenticated: boolean;
+    token: string;
+    ai_ready: boolean;
+    masked_api_key: string;
+    gemini_model: string;
+  }>("/chat/expert/login", { password });
+  return response.data;
+}
+
+export async function fetchExpertConfig(
+  token: string
+): Promise<ExpertConfigInfo> {
+  const response = await apiClient.get<ExpertConfigInfo>(
+    "/chat/expert/config",
+    {
+      headers: { "X-Expert-Token": token },
+    }
+  );
+  return response.data;
+}
+
+export async function updateExpertConfig(
+  token: string,
+  payload: {
+    gemini_api_key?: string;
+    gemini_model?: string;
+    new_expert_password?: string;
+  }
+): Promise<{
+  status: string;
+  token: string;
+  ai_ready: boolean;
+  masked_api_key: string;
+  gemini_model: string;
+  resolved_top_model: string;
+  message: string;
+}> {
+  const response = await apiClient.post("/chat/expert/config", payload, {
+    headers: { "X-Expert-Token": token },
+  });
+  return response.data;
+}
+
+export async function fetchExpertSessions(
+  token: string,
+  filterMode: "all" | "needs_expert" | "ai" = "all"
+): Promise<ChatSessionSummary[]> {
+  const response = await apiClient.get<ChatSessionSummary[]>(
+    "/chat/expert/sessions",
+    {
+      params: { filter_mode: filterMode },
+      headers: { "X-Expert-Token": token },
+    }
+  );
+  return response.data;
+}
+
+export async function fetchExpertSessionDetail(
+  token: string,
+  sessionId: string
+): Promise<ChatSessionDetail> {
+  const response = await apiClient.get<ChatSessionDetail>(
+    `/chat/expert/session/${encodeURIComponent(sessionId)}`,
+    {
+      headers: { "X-Expert-Token": token },
+    }
+  );
+  return response.data;
+}
+
+export async function sendExpertDirectReply(
+  token: string,
+  payload: { session_id: string; message: string }
+): Promise<ChatSessionDetail> {
+  const response = await apiClient.post<ChatSessionDetail>(
+    "/chat/expert/reply",
+    payload,
+    {
+      headers: { "X-Expert-Token": token },
+    }
+  );
+  return response.data;
+}
+
+export async function switchSessionModeByExpert(
+  token: string,
+  payload: {
+    session_id: string;
+    mode: "ai" | "waiting_expert" | "expert_active";
+  }
+): Promise<ChatSessionDetail> {
+  const response = await apiClient.post<ChatSessionDetail>(
+    "/chat/expert/mode",
+    payload,
+    {
+      headers: { "X-Expert-Token": token },
+    }
+  );
   return response.data;
 }

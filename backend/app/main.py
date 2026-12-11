@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from app.database import db_manager
 from app.embedder import get_embedder
 from app.ingest_scheduler import ingest_scheduler
-from app.routers import documents, search
+from app.routers import chat, documents, search
 
 load_dotenv()
 
@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Quản lý vòng đời kết nối PostgreSQL và khởi chạy bộ nạp dữ liệu tự động 30 phút/lần."""
     logger.info("Khởi động Smart Legal Search & Research Platform API...")
     await db_manager.connect()
+    await chat.ensure_chat_tables()
     # Tải trước mô hình BAAI/bge-m3 ở luồng nền để truy vấn AI đầu tiên không phải chờ nạp trọng số
     threading.Thread(target=lambda: get_embedder()._load_model(), daemon=True).start()
     ingest_scheduler.start()
@@ -73,6 +74,7 @@ app.add_middleware(
 # Đăng ký các Routers
 app.include_router(search.router, prefix="/api", tags=["Hybrid Search"])
 app.include_router(documents.router, prefix="/api", tags=["Legal Documents & Clauses"])
+app.include_router(chat.router, prefix="/api", tags=["AI Advisor & Live Expert Chat"])
 
 
 @app.get("/api/health", tags=["System"])

@@ -25,6 +25,7 @@ cloudflared/
 
 # Runtime state, data dumps & logs
 backend/data/ingest_checkpoint.json
+backend/data/chat_config.json
 *.parquet
 *.sql.gz
 *.dump

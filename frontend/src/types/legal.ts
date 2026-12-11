@@ -135,3 +135,55 @@ export interface IngestStatusReport {
   documents_by_type: Array<{ doc_type: string; count: number }>;
   recent_logs: string[];
 }
+
+export interface ChatCitation {
+  clause_id: number;
+  document_id: number;
+  doc_number: string;
+  doc_title: string;
+  doc_type: string;
+  status: string;
+  article_number: number;
+  article_title: string;
+  clause_number: number;
+  excerpt: string;
+  has_amendment: boolean;
+}
+
+export interface ChatMessage {
+  id: number;
+  session_id: string;
+  sender_role: "user" | "ai" | "expert" | "system";
+  content: string;
+  citations: ChatCitation[];
+  suggest_expert: boolean;
+  model_used?: string | null;
+  created_at: string;
+}
+
+export interface ChatSessionSummary {
+  session_id: string;
+  visitor_name: string;
+  visitor_contact?: string | null;
+  mode: "ai" | "waiting_expert" | "expert_active";
+  unread_for_expert: number;
+  unread_for_visitor: number;
+  last_message_preview?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatSessionDetail {
+  session: ChatSessionSummary;
+  messages: ChatMessage[];
+  ai_ready: boolean;
+  active_model: string;
+}
+
+export interface ExpertConfigInfo {
+  ai_ready: boolean;
+  masked_api_key: string;
+  gemini_model: string;
+  resolved_top_model: string;
+  supported_models: string[];
+}

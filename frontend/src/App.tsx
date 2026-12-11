@@ -14,6 +14,7 @@ import {
   Loader2,
   Sun,
   Moon,
+  MessageSquareText,
 } from "lucide-react";
 import {
   fetchDiffPresetClauses,
@@ -27,6 +28,7 @@ import {
 import { SearchBar } from "./components/SearchBar";
 import { DocumentReader } from "./components/DocumentReader";
 import { DiffViewer } from "./components/DiffViewer";
+import { ChatAssistant } from "./components/ChatAssistant";
 import type {
   IngestStatusReport,
   LegalClause,
@@ -67,6 +69,7 @@ export const App: React.FC = () => {
   const [diffInitialClause, setDiffInitialClause] =
     useState<LegalClause | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState<boolean>(false);
 
   const [ingestModalOpen, setIngestModalOpen] = useState<boolean>(false);
   const [ingestStatus, setIngestStatus] = useState<IngestStatusReport | null>(
@@ -289,6 +292,20 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setChatOpen((prev) => !prev)}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                chatOpen
+                  ? "sl-btn-primary shadow-xs"
+                  : "sl-text-secondary hover:bg-[#B6DFED]/35"
+              }`}
+              title="Mở khung Tư vấn Pháp luật AI & Nhắn tin trực tiếp với Chuyên gia"
+            >
+              <MessageSquareText className="w-3.5 h-3.5" />
+              <span>Tư vấn & Chuyên gia</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setIngestModalOpen(true);
                 void refreshIngestStatus();
@@ -340,7 +357,7 @@ export const App: React.FC = () => {
       </header>
 
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#002941] text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-semibold border border-[#B6DFED]/50">
+        <div className="fixed top-16 right-5 z-50 bg-[#002941] text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-semibold border border-[#B6DFED]/50">
           <CheckCircle2 className="w-4 h-4 text-[#B6DFED] shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -620,6 +637,13 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ChatAssistant
+        isOpen={chatOpen}
+        onToggleOpen={setChatOpen}
+        onOpenCitationInReader={handleOpenInReader}
+        onNotify={showToast}
+      />
 
       <footer className="sl-surface border-t py-4 px-6 text-center text-xs sl-text-muted">
         SmartLegal VN — Hệ thống Tra cứu và Nghiên cứu Văn bản Pháp luật Việt

@@ -93,3 +93,33 @@ CREATE INDEX IF NOT EXISTS idx_legal_clauses_embedding_hnsw
 
 CREATE INDEX IF NOT EXISTS idx_legal_clauses_doc_article_clause
     ON legal_clauses (document_id, article_number, clause_number);
+
+-- 5. Bảng phiên hội thoại Chatbox Tư vấn AI & Kết nối Chuyên gia trực tiếp
+CREATE TABLE IF NOT EXISTS chat_sessions (
+    session_id VARCHAR(64) PRIMARY KEY,
+    visitor_name VARCHAR(120) NOT NULL DEFAULT 'Khách truy cập',
+    visitor_contact VARCHAR(160),
+    mode VARCHAR(24) NOT NULL DEFAULT 'ai',
+    unread_for_expert INTEGER NOT NULL DEFAULT 0,
+    unread_for_visitor INTEGER NOT NULL DEFAULT 0,
+    last_message_preview TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_sessions_updated_at
+    ON chat_sessions (updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id SERIAL PRIMARY KEY,
+    session_id VARCHAR(64) NOT NULL REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
+    sender_role VARCHAR(24) NOT NULL,
+    content TEXT NOT NULL,
+    citations_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    suggest_expert BOOLEAN NOT NULL DEFAULT FALSE,
+    model_used VARCHAR(80),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_session_id
+    ON chat_messages (session_id, id ASC);

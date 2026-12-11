@@ -136,3 +136,102 @@ class SearchResponse(BaseModel):
     issuing_body_filter: Optional[str] = None
     total: int
     results: List[SearchResultItem]
+
+
+class ChatCitation(BaseModel):
+    """Căn cứ pháp lý trích xuất trực tiếp từ PostgreSQL đính kèm trong câu trả lời của Chatbox."""
+
+    clause_id: int
+    document_id: int
+    doc_number: str
+    doc_title: str
+    doc_type: str
+    status: str
+    article_number: int
+    article_title: str
+    clause_number: int
+    excerpt: str
+    has_amendment: bool = False
+
+
+class ChatMessageOut(BaseModel):
+    """Một tin nhắn trong phiên chat (từ người dùng, AI tư vấn hoặc Chuyên gia trực tiếp)."""
+
+    id: int
+    session_id: str
+    sender_role: str
+    content: str
+    citations: List[ChatCitation] = Field(default_factory=list)
+    suggest_expert: bool = False
+    model_used: Optional[str] = None
+    created_at: str
+
+
+class ChatSessionSummary(BaseModel):
+    """Thông tin tóm tắt một phiên hội thoại phục vụ khách và hộp thư Chuyên gia."""
+
+    session_id: str
+    visitor_name: str
+    visitor_contact: Optional[str] = None
+    mode: str
+    unread_for_expert: int = 0
+    unread_for_visitor: int = 0
+    last_message_preview: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class ChatSessionDetailOut(BaseModel):
+    """Chi tiết toàn bộ lịch sử tin nhắn của một phiên chat."""
+
+    session: ChatSessionSummary
+    messages: List[ChatMessageOut] = Field(default_factory=list)
+    ai_ready: bool = False
+    active_model: str = ""
+
+
+class VisitorMessageRequest(BaseModel):
+    """Payload người dùng gửi câu hỏi vào Chatbox."""
+
+    session_id: str = Field(..., min_length=4, max_length=64)
+    message: str = Field(..., min_length=1, max_length=4000)
+    visitor_name: Optional[str] = Field(None, max_length=120)
+    visitor_contact: Optional[str] = Field(None, max_length=160)
+
+
+class ExpertHandoverRequest(BaseModel):
+    """Payload người dùng yêu cầu chuyển sang chat trực tiếp với Chuyên gia (hoặc quay lại AI)."""
+
+    session_id: str = Field(..., min_length=4, max_length=64)
+    action: str = Field("request_expert", description="'request_expert' | 'return_to_ai'")
+    visitor_name: Optional[str] = Field(None, max_length=120)
+    visitor_contact: Optional[str] = Field(None, max_length=160)
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class ExpertAuthRequest(BaseModel):
+    """Payload xác thực đăng nhập Chế độ Chuyên gia."""
+
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class ExpertReplyRequest(BaseModel):
+    """Payload Chuyên gia gửi tin nhắn trả lời trực tiếp cho khách ngay trong khung chat."""
+
+    session_id: str = Field(..., min_length=4, max_length=64)
+    message: str = Field(..., min_length=1, max_length=6000)
+
+
+class ExpertModeSwitchRequest(BaseModel):
+    """Payload Chuyên gia đổi trạng thái phiên chat (VD: trả phiên chat về lại AI tự động)."""
+
+    session_id: str = Field(..., min_length=4, max_length=64)
+    mode: str = Field(..., pattern="^(ai|waiting_expert|expert_active)$")
+
+
+class ExpertConfigUpdateRequest(BaseModel):
+    """Payload Chuyên gia cập nhật GEMINI_API_KEY, Model Gemini và Mật khẩu Chuyên gia."""
+
+    gemini_api_key: Optional[str] = None
+    gemini_model: Optional[str] = None
+    new_expert_password: Optional[str] = None
