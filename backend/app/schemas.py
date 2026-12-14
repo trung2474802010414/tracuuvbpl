@@ -155,11 +155,12 @@ class ChatCitation(BaseModel):
 
 
 class ChatMessageOut(BaseModel):
-    """Một tin nhắn trong phiên chat (từ người dùng, AI tư vấn hoặc Chuyên gia trực tiếp)."""
+    """Một tin nhắn trong phiên chat (từ người dùng, AI tư vấn hoặc Luật sư trực tiếp)."""
 
     id: int
     session_id: str
     sender_role: str
+    sender_name: Optional[str] = None
     content: str
     citations: List[ChatCitation] = Field(default_factory=list)
     suggest_expert: bool = False
@@ -168,11 +169,12 @@ class ChatMessageOut(BaseModel):
 
 
 class ChatSessionSummary(BaseModel):
-    """Thông tin tóm tắt một phiên hội thoại phục vụ khách và hộp thư Chuyên gia."""
+    """Thông tin tóm tắt một phiên hội thoại phục vụ khách và hộp thư Luật sư."""
 
     session_id: str
     visitor_name: str
     visitor_contact: Optional[str] = None
+    assigned_lawyer_name: Optional[str] = None
     mode: str
     unread_for_expert: int = 0
     unread_for_visitor: int = 0
@@ -216,22 +218,34 @@ class ExpertAuthRequest(BaseModel):
 
 
 class ExpertReplyRequest(BaseModel):
-    """Payload Chuyên gia gửi tin nhắn trả lời trực tiếp cho khách ngay trong khung chat."""
+    """Payload Luật sư gửi tin nhắn trả lời trực tiếp cho khách ngay trong khung chat."""
 
     session_id: str = Field(..., min_length=4, max_length=64)
     message: str = Field(..., min_length=1, max_length=6000)
+    lawyer_name: Optional[str] = Field(None, max_length=120)
+
+
+class ExpertRenameSessionRequest(BaseModel):
+    """Payload đặt tên cho khách hàng đang trao đổi và/hoặc tên Luật sư phụ trách phiên chat."""
+
+    session_id: str = Field(..., min_length=4, max_length=64)
+    visitor_name: Optional[str] = Field(None, max_length=120)
+    visitor_contact: Optional[str] = Field(None, max_length=160)
+    assigned_lawyer_name: Optional[str] = Field(None, max_length=120)
 
 
 class ExpertModeSwitchRequest(BaseModel):
-    """Payload Chuyên gia đổi trạng thái phiên chat (VD: trả phiên chat về lại AI tự động)."""
+    """Payload Luật sư đổi trạng thái phiên chat (VD: trả phiên chat về lại AI tự động)."""
 
     session_id: str = Field(..., min_length=4, max_length=64)
     mode: str = Field(..., pattern="^(ai|waiting_expert|expert_active)$")
+    lawyer_name: Optional[str] = Field(None, max_length=120)
 
 
 class ExpertConfigUpdateRequest(BaseModel):
-    """Payload Chuyên gia cập nhật GEMINI_API_KEY, Model Gemini và Mật khẩu Chuyên gia."""
+    """Payload cập nhật GEMINI_API_KEY, Model Gemini, Tên Luật sư mặc định và Mật khẩu."""
 
     gemini_api_key: Optional[str] = None
     gemini_model: Optional[str] = None
+    default_lawyer_name: Optional[str] = Field(None, max_length=120)
     new_expert_password: Optional[str] = None

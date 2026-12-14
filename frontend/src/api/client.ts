@@ -283,6 +283,7 @@ export async function loginExpertConsole(password: string): Promise<{
   ai_ready: boolean;
   masked_api_key: string;
   gemini_model: string;
+  default_lawyer_name: string;
 }> {
   const response = await apiClient.post<{
     authenticated: boolean;
@@ -290,6 +291,7 @@ export async function loginExpertConsole(password: string): Promise<{
     ai_ready: boolean;
     masked_api_key: string;
     gemini_model: string;
+    default_lawyer_name: string;
   }>("/chat/expert/login", { password });
   return response.data;
 }
@@ -311,6 +313,7 @@ export async function updateExpertConfig(
   payload: {
     gemini_api_key?: string;
     gemini_model?: string;
+    default_lawyer_name?: string;
     new_expert_password?: string;
   }
 ): Promise<{
@@ -319,6 +322,7 @@ export async function updateExpertConfig(
   ai_ready: boolean;
   masked_api_key: string;
   gemini_model: string;
+  default_lawyer_name: string;
   resolved_top_model: string;
   message: string;
 }> {
@@ -357,10 +361,29 @@ export async function fetchExpertSessionDetail(
 
 export async function sendExpertDirectReply(
   token: string,
-  payload: { session_id: string; message: string }
+  payload: { session_id: string; message: string; lawyer_name?: string }
 ): Promise<ChatSessionDetail> {
   const response = await apiClient.post<ChatSessionDetail>(
     "/chat/expert/reply",
+    payload,
+    {
+      headers: { "X-Expert-Token": token },
+    }
+  );
+  return response.data;
+}
+
+export async function renameExpertSession(
+  token: string,
+  payload: {
+    session_id: string;
+    visitor_name?: string;
+    visitor_contact?: string;
+    assigned_lawyer_name?: string;
+  }
+): Promise<ChatSessionDetail> {
+  const response = await apiClient.post<ChatSessionDetail>(
+    "/chat/expert/session/rename",
     payload,
     {
       headers: { "X-Expert-Token": token },
@@ -374,6 +397,7 @@ export async function switchSessionModeByExpert(
   payload: {
     session_id: string;
     mode: "ai" | "waiting_expert" | "expert_active";
+    lawyer_name?: string;
   }
 ): Promise<ChatSessionDetail> {
   const response = await apiClient.post<ChatSessionDetail>(

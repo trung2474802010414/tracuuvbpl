@@ -154,6 +154,7 @@ export interface ChatMessage {
   id: number;
   session_id: string;
   sender_role: "user" | "ai" | "expert" | "system";
+  sender_name?: string | null;
   content: string;
   citations: ChatCitation[];
   suggest_expert: boolean;
@@ -165,6 +166,7 @@ export interface ChatSessionSummary {
   session_id: string;
   visitor_name: string;
   visitor_contact?: string | null;
+  assigned_lawyer_name?: string | null;
   mode: "ai" | "waiting_expert" | "expert_active";
   unread_for_expert: number;
   unread_for_visitor: number;
@@ -184,6 +186,7 @@ export interface ExpertConfigInfo {
   ai_ready: boolean;
   masked_api_key: string;
   gemini_model: string;
+  default_lawyer_name: string;
   resolved_top_model: string;
   supported_models: string[];
 }

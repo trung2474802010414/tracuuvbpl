@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
   BookOpen,
+  Check,
   CheckCircle2,
   Headset,
   KeyRound,
@@ -11,12 +12,13 @@ import {
   Maximize2,
   MessageSquareText,
   Minimize2,
+  Pencil,
   RefreshCw,
+  Scale,
   Send,
   Settings,
   ShieldCheck,
   Sparkles,
-  User,
   UserCheck,
   X,
 } from "lucide-react";
@@ -26,6 +28,7 @@ import {
   fetchExpertSessions,
   fetchVisitorChatSession,
   loginExpertConsole,
+  renameExpertSession,
   requestExpertHandover,
   sendExpertDirectReply,
   sendVisitorChatMessage,
@@ -52,10 +55,10 @@ interface ChatAssistantProps {
 }
 
 const STARTER_PROMPTS = [
-  "Xe máy vượt đèn đỏ hiện nay bị phạt bao nhiêu?",
-  "Người lao động nghỉ việc không báo trước có được không?",
-  "Web hiện có bao nhiêu văn bản và có những chức năng gì?",
-  "Tôi muốn liên hệ nhắn tin trực tiếp với Chuyên gia",
+  "Xe máy vượt đèn đỏ phạt bao nhiêu?",
+  "Nghỉ việc không báo trước có được không?",
+  "Website của bạn là gì?",
+  "Tôi cần tư vấn trực tiếp với Luật sư",
 ];
 
 function getOrCreateSessionId(forceNew: boolean = false): string {
@@ -87,7 +90,7 @@ function renderInlineSegments(line: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-[#002941]/10 dark:bg-[#B6DFED]/15 font-mono text-[11px]"
+          className="px-1.5 py-0.5 rounded bg-[#002941]/10 dark:bg-[#B6DFED]/15 font-mono text-[11.5px]"
         >
           {part.slice(1, -1)}
         </code>
@@ -105,39 +108,87 @@ function renderInlineSegments(line: string): React.ReactNode[] {
 }
 
 function renderFormattedMessage(text: string): React.ReactNode {
-  const lines = text.split("\n");
-  return (
-    <div className="space-y-1.5 leading-relaxed text-[13px]">
-      {lines.map((rawLine, idx) => {
-        const trimmed = rawLine.trim();
-        if (!trimmed || trimmed === "---") {
-          return <div key={idx} className="h-1" />;
-        }
-        const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
-        if (headingMatch) {
-          return (
-            <div key={idx} className="font-extrabold pt-1 text-[13px]">
-              {renderInlineSegments(headingMatch[1])}
-            </div>
-          );
-        }
-        const bulletMatch = trimmed.match(/^([-*•]|\d+\.)\s+(.*)$/);
-        if (bulletMatch) {
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="font-bold shrink-0 mt-0.5 opacity-80">
-                {bulletMatch[1].length > 1 ? bulletMatch[1] : "•"}
-              </span>
-              <div className="flex-1">
-                {renderInlineSegments(bulletMatch[2])}
-              </div>
-            </div>
-          );
-        }
-        return <p key={idx}>{renderInlineSegments(trimmed)}</p>;
-      })}
-    </div>
-  );
+  const rawLines = text.split("\n");
+  const blocks: React.ReactNode[] = [];
+  let bulletBuffer: string[] = [];
+  let orderedBuffer: string[] = [];
+
+  const flushLists = (keyPrefix: number) => {
+    if (bulletBuffer.length > 0) {
+      blocks.push(
+        <ul
+          key={`ul-${keyPrefix}`}
+          className="list-disc pl-4 space-y-1.5 marker:opacity-70"
+        >
+          {bulletBuffer.map((item, i) => (
+            <li key={i} className="pl-0.5">
+              {renderInlineSegments(item)}
+            </li>
+          ))}
+        </ul>
+      );
+      bulletBuffer = [];
+    }
+    if (orderedBuffer.length > 0) {
+      blocks.push(
+        <ol
+          key={`ol-${keyPrefix}`}
+          className="list-decimal pl-4 space-y-1.5 marker:font-semibold"
+        >
+          {orderedBuffer.map((item, i) => (
+            <li key={i} className="pl-0.5">
+              {renderInlineSegments(item)}
+            </li>
+          ))}
+        </ol>
+      );
+      orderedBuffer = [];
+    }
+  };
+
+  rawLines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed === "---") {
+      flushLists(idx);
+      return;
+    }
+
+    const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
+    if (headingMatch) {
+      flushLists(idx);
+      blocks.push(
+        <div key={`h-${idx}`} className="font-bold pt-1 text-[13.5px]">
+          {renderInlineSegments(headingMatch[1])}
+        </div>
+      );
+      return;
+    }
+
+    const ulMatch = trimmed.match(/^[-*•]\s+(.*)$/);
+    if (ulMatch) {
+      if (orderedBuffer.length > 0) flushLists(idx);
+      bulletBuffer.push(ulMatch[1]);
+      return;
+    }
+
+    const olMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+    if (olMatch) {
+      if (bulletBuffer.length > 0) flushLists(idx);
+      orderedBuffer.push(olMatch[1]);
+      return;
+    }
+
+    flushLists(idx);
+    blocks.push(
+      <p key={`p-${idx}`} className="leading-relaxed">
+        {renderInlineSegments(trimmed)}
+      </p>
+    );
+  });
+
+  flushLists(rawLines.length + 1);
+
+  return <div className="space-y-2 text-[13px] leading-relaxed">{blocks}</div>;
 }
 
 function formatTimeShort(iso: string): string {
@@ -180,7 +231,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   const [handoverNote, setHandoverNote] = useState<string>("");
   const [unreadVisitorCount, setUnreadVisitorCount] = useState<number>(0);
 
-  // Expert Console states
+  // Lawyer / Expert Console states
   const [expertToken, setExpertToken] = useState<string>(
     () => window.localStorage.getItem("smart_legal_expert_token") || ""
   );
@@ -200,14 +251,26 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   const [selectedExpertDetail, setSelectedExpertDetail] =
     useState<ChatSessionDetail | null>(null);
   const [expertReplyText, setExpertReplyText] = useState<string>("");
+  const [lawyerDisplayName, setLawyerDisplayName] = useState<string>(
+    () =>
+      window.localStorage.getItem("smart_legal_lawyer_name") ||
+      "Luật sư Tư vấn"
+  );
   const [expertSending, setExpertSending] = useState<boolean>(false);
 
-  // Expert AI & Password config states
+  // Rename customer inline states
+  const [editingCustomer, setEditingCustomer] = useState<boolean>(false);
+  const [editCustomerName, setEditCustomerName] = useState<string>("");
+  const [editCustomerContact, setEditCustomerContact] = useState<string>("");
+  const [savingCustomerName, setSavingCustomerName] = useState<boolean>(false);
+
+  // Config states
   const [expertConfig, setExpertConfig] = useState<ExpertConfigInfo | null>(
     null
   );
   const [apiKeyInput, setApiKeyInput] = useState<string>("");
   const [modelSelect, setModelSelect] = useState<string>("auto");
+  const [defaultLawyerInput, setDefaultLawyerInput] = useState<string>("");
   const [newPasswordInput, setNewPasswordInput] = useState<string>("");
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
   const [configFeedback, setConfigFeedback] = useState<string>("");
@@ -217,7 +280,6 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   const lastVisitorMsgCountRef = useRef<number>(0);
   const lastExpertMsgCountRef = useRef<number>(0);
 
-  // Load visitor session initially & poll for live Expert replies
   const loadVisitorSession = async (markRead: boolean) => {
     try {
       const data = await fetchVisitorChatSession(sessionId, markRead);
@@ -252,9 +314,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       void loadVisitorSession(isOpen && viewMode === "visitor");
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [isOpen, viewMode, visitorDetail?.session.mode]);
+  }, [isOpen, viewMode, visitorDetail?.session.mode, sessionId]);
 
-  // Auto-scroll visitor chat when message count increases
   useEffect(() => {
     const count = visitorDetail?.messages.length ?? 0;
     if (count > lastVisitorMsgCountRef.current) {
@@ -263,7 +324,6 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
     lastVisitorMsgCountRef.current = count;
   }, [visitorDetail?.messages.length]);
 
-  // Expert Console polling (inbox + active conversation)
   const refreshExpertInbox = async (
     tokenToUse: string,
     activeId: string | null
@@ -280,10 +340,14 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           : null;
       if (targetId !== selectedExpertSessionId) {
         setSelectedExpertSessionId(targetId);
+        setEditingCustomer(false);
       }
       if (targetId && isOpen && viewMode === "expert" && expertTab === "inbox") {
         const detail = await fetchExpertSessionDetail(tokenToUse, targetId);
         setSelectedExpertDetail(detail);
+        if (detail.session.assigned_lawyer_name) {
+          setLawyerDisplayName(detail.session.assigned_lawyer_name);
+        }
       }
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response
@@ -303,7 +367,14 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       void refreshExpertInbox(expertToken, selectedExpertSessionId);
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [expertToken, isOpen, viewMode, expertTab, expertFilter, selectedExpertSessionId]);
+  }, [
+    expertToken,
+    isOpen,
+    viewMode,
+    expertTab,
+    expertFilter,
+    selectedExpertSessionId,
+  ]);
 
   useEffect(() => {
     const count = selectedExpertDetail?.messages.length ?? 0;
@@ -314,13 +385,19 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   }, [selectedExpertDetail?.messages.length]);
 
   useEffect(() => {
-    if (!expertToken || viewMode !== "expert" || expertTab !== "settings") {
-      return;
-    }
+    if (!expertToken) return;
     fetchExpertConfig(expertToken)
       .then((cfg) => {
         setExpertConfig(cfg);
         setModelSelect(cfg.gemini_model || "auto");
+        setDefaultLawyerInput(cfg.default_lawyer_name || "Luật sư Tư vấn");
+        if (cfg.default_lawyer_name) {
+          setLawyerDisplayName(cfg.default_lawyer_name);
+          window.localStorage.setItem(
+            "smart_legal_lawyer_name",
+            cfg.default_lawyer_name
+          );
+        }
       })
       .catch(() => {});
   }, [expertToken, viewMode, expertTab]);
@@ -346,8 +423,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
         visitor_contact: visitorContact || undefined,
       });
       setVisitorDetail(updated);
-    } catch (err) {
-      console.error("Gửi câu hỏi thất bại:", err);
+    } catch {
       onNotify?.("Không thể gửi tin nhắn lúc này, vui lòng thử lại.");
     } finally {
       setSending(false);
@@ -380,7 +456,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       setShowHandoverForm(false);
       setHandoverNote("");
     } catch (err) {
-      console.error("Không thể chuyển sang Chuyên gia:", err);
+      console.error("Không thể chuyển sang Luật sư:", err);
     } finally {
       setSending(false);
     }
@@ -411,11 +487,19 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       const res = await loginExpertConsole(expertPasswordInput.trim());
       setExpertToken(res.token);
       window.localStorage.setItem("smart_legal_expert_token", res.token);
+      if (res.default_lawyer_name) {
+        setLawyerDisplayName(res.default_lawyer_name);
+        setDefaultLawyerInput(res.default_lawyer_name);
+        window.localStorage.setItem(
+          "smart_legal_lawyer_name",
+          res.default_lawyer_name
+        );
+      }
       setExpertPasswordInput("");
       setExpanded(true);
       await refreshExpertInbox(res.token, null);
     } catch {
-      setExpertAuthError("Mật khẩu Chuyên gia chưa đúng.");
+      setExpertAuthError("Mật khẩu không chính xác.");
     } finally {
       setExpertLoggingIn(false);
     }
@@ -431,23 +515,58 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       return;
     }
     const textToSend = expertReplyText.trim();
+    const cleanLawyer = lawyerDisplayName.trim() || "Luật sư Tư vấn";
+    window.localStorage.setItem("smart_legal_lawyer_name", cleanLawyer);
     setExpertReplyText("");
     setExpertSending(true);
     try {
       const updated = await sendExpertDirectReply(expertToken, {
         session_id: selectedExpertSessionId,
         message: textToSend,
+        lawyer_name: cleanLawyer,
       });
       setSelectedExpertDetail(updated);
       await refreshExpertInbox(expertToken, selectedExpertSessionId);
       if (selectedExpertSessionId === sessionId) {
         setVisitorDetail(updated);
       }
-    } catch (err) {
-      console.error("Không thể gửi phản hồi Chuyên gia:", err);
+    } catch {
       onNotify?.("Gửi phản hồi thất bại, vui lòng thử lại.");
     } finally {
       setExpertSending(false);
+    }
+  };
+
+  const handleStartEditCustomer = () => {
+    if (!selectedExpertDetail) return;
+    setEditCustomerName(selectedExpertDetail.session.visitor_name || "");
+    setEditCustomerContact(selectedExpertDetail.session.visitor_contact || "");
+    setEditingCustomer(true);
+  };
+
+  const handleSaveCustomerRename = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!expertToken || !selectedExpertSessionId || savingCustomerName) return;
+    setSavingCustomerName(true);
+    try {
+      const cleanLawyer = lawyerDisplayName.trim() || undefined;
+      const updated = await renameExpertSession(expertToken, {
+        session_id: selectedExpertSessionId,
+        visitor_name: editCustomerName.trim() || undefined,
+        visitor_contact: editCustomerContact.trim(),
+        assigned_lawyer_name: cleanLawyer,
+      });
+      setSelectedExpertDetail(updated);
+      setEditingCustomer(false);
+      await refreshExpertInbox(expertToken, selectedExpertSessionId);
+      if (selectedExpertSessionId === sessionId) {
+        setVisitorDetail(updated);
+      }
+      onNotify?.("Đã cập nhật tên người trao đổi.");
+    } catch {
+      onNotify?.("Không thể lưu tên mới.");
+    } finally {
+      setSavingCustomerName(false);
     }
   };
 
@@ -459,6 +578,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       const updated = await switchSessionModeByExpert(expertToken, {
         session_id: selectedExpertSessionId,
         mode: targetMode,
+        lawyer_name: lawyerDisplayName.trim() || undefined,
       });
       setSelectedExpertDetail(updated);
       await refreshExpertInbox(expertToken, selectedExpertSessionId);
@@ -476,13 +596,20 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
     setSavingConfig(true);
     setConfigFeedback("");
     try {
+      const cleanDefaultLawyer = defaultLawyerInput.trim() || "Luật sư Tư vấn";
       const res = await updateExpertConfig(expertToken, {
         gemini_api_key: apiKeyInput.trim() || undefined,
         gemini_model: modelSelect,
+        default_lawyer_name: cleanDefaultLawyer,
         new_expert_password: newPasswordInput.trim() || undefined,
       });
       setExpertToken(res.token);
       window.localStorage.setItem("smart_legal_expert_token", res.token);
+      setLawyerDisplayName(res.default_lawyer_name || cleanDefaultLawyer);
+      window.localStorage.setItem(
+        "smart_legal_lawyer_name",
+        res.default_lawyer_name || cleanDefaultLawyer
+      );
       setApiKeyInput("");
       setNewPasswordInput("");
       const refreshedCfg = await fetchExpertConfig(res.token);
@@ -492,7 +619,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
     } catch (err: unknown) {
       const detail =
         (err as { response?: { data?: { detail?: string } } })?.response?.data
-          ?.detail || "Không thể lưu cấu hình, vui lòng kiểm tra lại API Key.";
+          ?.detail || "Không thể lưu cài đặt, vui lòng kiểm tra lại.";
       setConfigFeedback(detail);
     } finally {
       setSavingConfig(false);
@@ -501,13 +628,14 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
 
   const renderMessageItem = (
     msg: ChatMessage,
-    allowExpertCTA: boolean
+    allowExpertCTA: boolean,
+    sessionLawyerFallback?: string | null
   ): React.ReactNode => {
     if (msg.sender_role === "system") {
       return (
-        <div key={msg.id} className="flex justify-center my-2">
-          <div className="px-3 py-1.5 rounded-xl bg-[#B6DFED]/35 border border-[#75bcd8]/40 text-[11px] sl-text-secondary text-center max-w-[92%]">
-            {renderFormattedMessage(msg.content)}
+        <div key={msg.id} className="flex justify-center my-1.5">
+          <div className="px-3 py-1 rounded-full bg-[#B6DFED]/30 border border-[#75bcd8]/35 text-[11px] sl-text-secondary text-center">
+            {renderInlineSegments(msg.content)}
           </div>
         </div>
       );
@@ -515,58 +643,57 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
 
     const isUser = msg.sender_role === "user";
     const isExpert = msg.sender_role === "expert";
+    const displayedLawyerName =
+      msg.sender_name || sessionLawyerFallback || "Luật sư Tư vấn";
 
     return (
       <div
         key={msg.id}
         className={`flex flex-col ${
           isUser ? "items-end" : "items-start"
-        } space-y-1.5`}
+        } space-y-1`}
       >
-        {/* Nhãn người gửi */}
-        <div className="flex items-center gap-1.5 px-1 text-[11px] sl-text-muted font-semibold">
-          {isUser ? (
-            <>
-              <span>Bạn</span>
-              <User className="w-3 h-3" />
-            </>
-          ) : isExpert ? (
-            <>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                <UserCheck className="w-3 h-3" />
-                Chuyên gia Pháp lý
-              </span>
-              <span>{formatTimeShort(msg.created_at)}</span>
-            </>
-          ) : (
-            <>
-              <Bot className="w-3.5 h-3.5 text-[#0b4668] dark:text-[#B6DFED]" />
-              <span>Trợ lý AI SmartLegal</span>
-              <span>• {formatTimeShort(msg.created_at)}</span>
-            </>
-          )}
-        </div>
+        {/* Nhãn tên người gửi tối giản (hiện đúng Tên Luật sư khi Luật sư trả lời) */}
+        {!isUser && (
+          <div className="flex items-center gap-1.5 px-1 text-[11px] sl-text-muted">
+            {isExpert ? (
+              <>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold shadow-2xs">
+                  <Scale className="w-3 h-3" />
+                  <span>{displayedLawyerName}</span>
+                </span>
+                <span>{formatTimeShort(msg.created_at)}</span>
+              </>
+            ) : (
+              <>
+                <Bot className="w-3.5 h-3.5 text-[#0b4668] dark:text-[#B6DFED]" />
+                <span className="font-semibold">Trợ lý SmartLegal</span>
+                <span>• {formatTimeShort(msg.created_at)}</span>
+              </>
+            )}
+          </div>
+        )}
 
-        {/* Khung nội dung tin nhắn */}
+        {/* Bong bóng nội dung thoáng, dễ đọc */}
         <div
-          className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 shadow-xs ${
+          className={`max-w-[88%] rounded-2xl px-4 py-2.5 shadow-2xs ${
             isUser
-              ? "bg-[#002941] text-white rounded-tr-sm border border-[#B6DFED]/30"
+              ? "bg-[#002941] text-white rounded-tr-xs"
               : isExpert
-              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 border-2 border-emerald-500/50 rounded-tl-sm"
-              : "sl-surface border rounded-tl-sm"
+              ? "bg-emerald-50/90 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-100 border border-emerald-500/45 rounded-tl-xs"
+              : "sl-surface border rounded-tl-xs"
           }`}
         >
           {renderFormattedMessage(msg.content)}
 
-          {/* Danh sách căn cứ pháp lý trích xuất trực tiếp từ PostgreSQL */}
+          {/* Thẻ Căn cứ pháp lý tinh gọn */}
           {msg.citations && msg.citations.length > 0 && (
-            <div className="mt-2.5 pt-2 border-t border-[#75bcd8]/35 space-y-1.5">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider sl-text-muted flex items-center gap-1">
+            <div className="mt-2.5 pt-2 border-t border-[#75bcd8]/30 space-y-1">
+              <div className="text-[10.5px] font-bold sl-text-muted flex items-center gap-1">
                 <BookOpen className="w-3 h-3" />
-                Căn cứ trích xuất từ CSDL ({msg.citations.length}):
+                <span>Căn cứ pháp lý:</span>
               </div>
-              <div className="space-y-1">
+              <div className="flex flex-wrap gap-1.5">
                 {msg.citations.map((cit: ChatCitation) => (
                   <button
                     key={cit.clause_id}
@@ -578,45 +705,38 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                         cit.clause_number
                       )
                     }
-                    className="w-full text-left p-2 rounded-xl sl-elevated border hover:border-[#002941] dark:hover:border-[#B6DFED] transition cursor-pointer group"
-                    title="Bấm để mở đọc toàn văn điều khoản này trên web"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg sl-elevated border hover:border-[#002941] dark:hover:border-[#B6DFED] text-[11px] font-semibold sl-text-primary transition cursor-pointer"
+                    title={`${cit.article_title} — ${cit.doc_title} (${cit.status})`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold sl-text-primary group-hover:underline">
-                        Điều {cit.article_number} Khoản {cit.clause_number} •{" "}
-                        {cit.doc_number}
-                      </span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
-                          cit.status === "Còn hiệu lực"
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                        }`}
-                      >
-                        {cit.status}
-                      </span>
-                    </div>
-                    <div className="text-[11px] sl-text-secondary line-clamp-1 mt-0.5">
-                      {cit.article_title} — {cit.doc_title}
-                    </div>
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        cit.status === "Còn hiệu lực"
+                          ? "bg-emerald-500"
+                          : "bg-amber-500"
+                      }`}
+                    />
+                    <span>
+                      Điều {cit.article_number} K{cit.clause_number} •{" "}
+                      {cit.doc_number}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Nút gợi ý chuyển sang nhắn tin trực tiếp với Chuyên gia khi gặp câu hỏi chuyên sâu */}
+          {/* Nút chuyển sang chat trực tiếp với Luật sư khi tình huống chuyên sâu */}
           {allowExpertCTA &&
             msg.suggest_expert &&
             visitorDetail?.session.mode === "ai" && (
-              <div className="mt-2.5 pt-2 border-t border-[#75bcd8]/35">
+              <div className="mt-2.5 pt-2 border-t border-[#75bcd8]/30">
                 <button
                   type="button"
                   onClick={() => setShowHandoverForm(true)}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#002941] text-[#B6DFED] hover:opacity-95 text-xs font-bold transition cursor-pointer shadow-xs"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#002941] text-[#B6DFED] hover:opacity-95 text-xs font-bold transition cursor-pointer"
                 >
                   <Headset className="w-3.5 h-3.5" />
-                  <span>Nhắn tin trực tiếp với Chuyên gia ngay tại đây</span>
+                  <span>Nhắn tin trực tiếp với Luật sư</span>
                 </button>
               </div>
             )}
@@ -626,15 +746,17 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   };
 
   const currentVisitorMode = visitorDetail?.session.mode || "ai";
+  const activeLawyerTitle =
+    visitorDetail?.session.assigned_lawyer_name || "Luật sư Tư vấn";
   const combinedBadge = unreadVisitorCount + totalExpertWaitingBadge;
 
-  // Nút nổi góc phải dưới khi đang đóng khung chat
+  // Nút nổi góc phải dưới
   if (!isOpen) {
     return (
       <button
         type="button"
         onClick={() => onToggleOpen(true)}
-        className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#002941] text-[#B6DFED] shadow-2xl border-2 border-[#B6DFED]/60 hover:scale-[1.02] transition cursor-pointer"
+        className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#002941] text-[#B6DFED] shadow-2xl border border-[#B6DFED]/50 hover:scale-[1.02] transition cursor-pointer"
       >
         <div className="relative">
           <MessageSquareText className="w-5 h-5" />
@@ -644,86 +766,124 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
             </span>
           )}
         </div>
-        <div className="text-left">
-          <div className="text-xs font-extrabold leading-tight text-white">
-            Tư vấn Pháp luật & Chuyên gia
-          </div>
-          <div className="text-[10px] text-[#B6DFED]/90 font-medium">
-            {currentVisitorMode === "ai"
-              ? "AI tra cứu CSDL & Hỗ trợ trực tiếp"
-              : "Đang kết nối trực tiếp Chuyên gia"}
-          </div>
-        </div>
+        <span className="text-xs font-extrabold text-white">
+          Tư vấn Pháp luật
+        </span>
       </button>
     );
   }
 
   return (
     <div
-      className={`fixed bottom-4 right-4 z-50 flex flex-col rounded-2xl sl-surface border-2 border-[#75bcd8] shadow-2xl overflow-hidden transition-all duration-200 ${
+      className={`fixed bottom-4 right-4 z-50 flex flex-col rounded-2xl sl-surface border border-[#75bcd8] shadow-2xl overflow-hidden transition-all duration-200 ${
         expanded || viewMode === "expert"
-          ? "w-[calc(100vw-2rem)] sm:w-[820px] h-[min(86vh,680px)]"
-          : "w-[calc(100vw-2rem)] sm:w-[430px] h-[min(82vh,610px)]"
+          ? "w-[calc(100vw-2rem)] sm:w-[820px] h-[min(86vh,670px)]"
+          : "w-[calc(100vw-2rem)] sm:w-[420px] h-[min(82vh,590px)]"
       }`}
     >
-      {/* HEADER CHUNG CỦA KHUNG CHATBOX */}
-      <div className="bg-[#002941] text-white px-4 py-3 flex items-center justify-between gap-2 border-b border-[#B6DFED]/25 shrink-0">
+      {/* THANH HEADER DUY NHẤT, TINH GỌN, DỄ NHÌN */}
+      <div className="bg-[#002941] text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#B6DFED]/15 border border-[#B6DFED]/40 flex items-center justify-center text-[#B6DFED] shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#B6DFED]/15 border border-[#B6DFED]/35 flex items-center justify-center text-[#B6DFED] shrink-0">
             {viewMode === "expert" ? (
               <ShieldCheck className="w-4 h-4" />
             ) : currentVisitorMode === "ai" ? (
               <Sparkles className="w-4 h-4" />
             ) : (
-              <Headset className="w-4 h-4 text-emerald-300" />
+              <Scale className="w-4 h-4 text-emerald-300" />
             )}
           </div>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-extrabold truncate flex items-center gap-1.5">
-              {viewMode === "expert" ? (
-                <span>Bàn Trực Tư vấn Chuyên gia</span>
-              ) : currentVisitorMode === "expert_active" ? (
-                <span>Chuyên gia đang tư vấn trực tiếp</span>
-              ) : currentVisitorMode === "waiting_expert" ? (
-                <span>Đang kết nối Chuyên gia...</span>
-              ) : (
-                <span>Trợ lý Tư vấn SmartLegal VN</span>
-              )}
-            </div>
-            <div className="text-[10px] text-[#B6DFED]/85 truncate">
+            <div className="text-xs sm:text-[13.5px] font-extrabold truncate">
               {viewMode === "expert"
-                ? "Nhắn tin trả lời khách trực tiếp ngay trên khung chat"
-                : currentVisitorMode === "ai"
-                ? "Phạm vi tư vấn sơ bộ từ dữ liệu PostgreSQL • Bấm Chuyên gia nếu cần chuyên sâu"
-                : "Tin nhắn của bạn được gửi thẳng tới Chuyên gia Pháp lý"}
+                ? "Bàn Trực Tư vấn Luật sư"
+                : currentVisitorMode === "expert_active"
+                ? activeLawyerTitle
+                : currentVisitorMode === "waiting_expert"
+                ? "Đang kết nối Luật sư..."
+                : "Tư vấn Pháp luật"}
+            </div>
+            <div className="text-[10.5px] text-[#B6DFED]/80 truncate flex items-center gap-1.5">
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  currentVisitorMode === "expert_active"
+                    ? "bg-emerald-400"
+                    : currentVisitorMode === "waiting_expert"
+                    ? "bg-amber-400 animate-pulse"
+                    : "bg-sky-400"
+                }`}
+              />
+              <span>
+                {viewMode === "expert"
+                  ? "Quản lý hội thoại & trả lời trực tiếp"
+                  : currentVisitorMode === "ai"
+                  ? "Hỗ trợ tra cứu & tư vấn sơ bộ"
+                  : "Trò chuyện trực tiếp cùng Luật sư"}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {/* Nút chuyển đổi sang Bàn làm việc của Chuyên gia (chủ web) */}
+          {/* Nút hành động chính cho Khách ngay trên Header (bỏ hẳn thanh phụ rườm rà) */}
+          {viewMode === "visitor" &&
+            (currentVisitorMode === "ai" ? (
+              <button
+                type="button"
+                onClick={() => setShowHandoverForm((prev) => !prev)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#B6DFED] text-[#002941] text-[11px] font-extrabold hover:opacity-95 transition cursor-pointer"
+              >
+                <Headset className="w-3.5 h-3.5" />
+                <span>Gặp Luật sư</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleReturnToAI()}
+                disabled={sending}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/15 text-white text-[11px] font-bold hover:bg-white/25 transition cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>Quay về AI</span>
+              </button>
+            ))}
+
+          {viewMode === "visitor" && currentVisitorMode === "ai" && (
+            <button
+              type="button"
+              onClick={() => {
+                const freshId = getOrCreateSessionId(true);
+                setSessionId(freshId);
+                setShowHandoverForm(false);
+              }}
+              disabled={sending}
+              className="p-1.5 rounded-lg text-[#B6DFED]/85 hover:bg-white/10 transition cursor-pointer"
+              title="Tạo cuộc trò chuyện mới"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Biểu tượng ổ khóa gọn gàng dành riêng cho Chủ web / Luật sư mở Bàn trực */}
           <button
             type="button"
             onClick={() =>
               setViewMode((prev) => (prev === "visitor" ? "expert" : "visitor"))
             }
-            className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer border ${
+            className={`relative p-1.5 rounded-lg transition cursor-pointer ${
               viewMode === "expert"
-                ? "bg-[#B6DFED] text-[#002941] border-[#B6DFED]"
-                : "bg-white/10 text-[#B6DFED] border-[#B6DFED]/30 hover:bg-white/20"
+                ? "bg-[#B6DFED] text-[#002941]"
+                : "text-[#B6DFED]/85 hover:bg-white/10"
             }`}
             title={
               viewMode === "visitor"
-                ? "Dành cho Chủ web / Chuyên gia vào trả lời trực tiếp"
-                : "Quay lại khung chat của Khách"
+                ? "Mở Bàn trực dành cho Luật sư / Quản trị"
+                : "Quay về giao diện Khách"
             }
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {viewMode === "visitor" ? "Chuyên gia" : "Khung khách"}
-            </span>
+            <Lock className="w-3.5 h-3.5" />
             {totalExpertWaitingBadge > 0 && viewMode === "visitor" && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">
+              <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
                 {totalExpertWaitingBadge}
               </span>
             )}
@@ -732,21 +892,21 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="p-1.5 rounded-lg text-[#B6DFED] hover:bg-white/10 transition cursor-pointer hidden sm:inline-flex"
-            title={expanded ? "Thu gọn khung chat" : "Mở rộng khung chat"}
+            className="p-1.5 rounded-lg text-[#B6DFED]/85 hover:bg-white/10 transition cursor-pointer hidden sm:inline-flex"
+            title={expanded ? "Thu gọn" : "Mở rộng"}
           >
             {expanded ? (
-              <Minimize2 className="w-4 h-4" />
+              <Minimize2 className="w-3.5 h-3.5" />
             ) : (
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 className="w-3.5 h-3.5" />
             )}
           </button>
 
           <button
             type="button"
             onClick={() => onToggleOpen(false)}
-            className="p-1.5 rounded-lg text-[#B6DFED] hover:bg-white/10 transition cursor-pointer"
-            title="Đóng khung chat"
+            className="p-1.5 rounded-lg text-[#B6DFED]/85 hover:bg-white/10 transition cursor-pointer"
+            title="Đóng"
           >
             <X className="w-4 h-4" />
           </button>
@@ -754,177 +914,112 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       </div>
 
       {/* ===================================================================== */}
-      {/* CHẾ ĐỘ 1: GIAO DIỆN KHÁCH HỎI AI & CHAT TRỰC TIẾP VỚI CHUYÊN GIA       */}
+      {/* CHẾ ĐỘ 1: KHUNG CHAT CỦA NGƯỜI DÙNG (TỐI GIẢN, THOÁNG MẮT)             */}
       {/* ===================================================================== */}
       {viewMode === "visitor" && (
         <>
-          {/* Thanh trạng thái tư vấn & nút chuyển nhanh AI <-> Chuyên gia */}
-          <div className="px-3.5 py-2 sl-elevated border-b flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold sl-text-secondary">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  currentVisitorMode === "expert_active"
-                    ? "bg-emerald-500 animate-pulse"
-                    : currentVisitorMode === "waiting_expert"
-                    ? "bg-amber-500 animate-pulse"
-                    : "bg-sky-500"
-                }`}
-              />
-              <span>
-                {currentVisitorMode === "expert_active"
-                  ? "Chế độ: Chat trực tiếp cùng Chuyên gia"
-                  : currentVisitorMode === "waiting_expert"
-                  ? "Chế độ: Đang chờ Chuyên gia phản hồi trực tiếp"
-                  : "Chế độ: Tư vấn AI sơ bộ (CSDL Web & PostgreSQL)"}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {currentVisitorMode === "ai" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const freshId = getOrCreateSessionId(true);
-                    setSessionId(freshId);
-                    setShowHandoverForm(false);
-                  }}
-                  disabled={sending}
-                  className="p-1.5 rounded-lg sl-surface border sl-text-secondary hover:border-[#002941] transition cursor-pointer"
-                  title="Tạo cuộc trò chuyện mới"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                </button>
-              )}
-
-              {currentVisitorMode === "ai" ? (
-                <button
-                  type="button"
-                  onClick={() => setShowHandoverForm((prev) => !prev)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#002941] text-[#B6DFED] text-[11px] font-bold hover:opacity-90 transition cursor-pointer shrink-0"
-                >
-                  <Headset className="w-3 h-3" />
-                  <span>Liên hệ Chuyên gia</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleReturnToAI()}
-                  disabled={sending}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg sl-surface border text-[11px] font-bold sl-text-primary hover:border-[#002941] transition cursor-pointer shrink-0"
-                >
-                  <Bot className="w-3 h-3" />
-                  <span>Quay về hỏi AI</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Hộp thông tin kết nối Chuyên gia trực tiếp (mở khi bấm Liên hệ Chuyên gia) */}
+          {/* Khung nhập nhanh thông tin khi khách bấm Gặp Luật sư */}
           {showHandoverForm && currentVisitorMode === "ai" && (
-            <div className="p-3.5 bg-[#002941] text-white border-b border-[#B6DFED]/30 space-y-2.5 shrink-0">
+            <div className="p-3.5 sl-elevated border-b space-y-2.5 shrink-0">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-extrabold text-[#B6DFED] flex items-center gap-1.5">
-                  <Headset className="w-4 h-4" />
-                  <span>Kết nối nhắn tin trực tiếp với Chuyên gia</span>
-                </div>
+                <span className="text-xs font-extrabold sl-text-primary flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5" />
+                  Kết nối trực tiếp với Luật sư
+                </span>
                 <button
                   type="button"
                   onClick={() => setShowHandoverForm(false)}
-                  className="text-xs text-[#B6DFED]/70 hover:text-white cursor-pointer"
+                  className="text-[11px] sl-text-muted hover:underline cursor-pointer"
                 >
                   Đóng
                 </button>
               </div>
-              <p className="text-[11px] text-[#B6DFED]/90 leading-relaxed">
-                Dành cho hồ sơ/tình huống cần tư vấn chuyên sâu. Bạn có thể để
-                lại Tên & SĐT/Zalo (không bắt buộc) và nhắn trực tiếp ngay trên
-                khung chat này:
-              </p>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={visitorName}
                   onChange={(e) => setVisitorName(e.target.value)}
                   placeholder="Tên của bạn (tùy chọn)"
-                  className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-[#B6DFED]/30 text-xs text-white placeholder:text-[#B6DFED]/55 outline-none focus:border-[#B6DFED]"
+                  className="px-2.5 py-1.5 rounded-lg border sl-input text-xs outline-none"
                 />
                 <input
                   type="text"
                   value={visitorContact}
                   onChange={(e) => setVisitorContact(e.target.value)}
                   placeholder="SĐT / Zalo (tùy chọn)"
-                  className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-[#B6DFED]/30 text-xs text-white placeholder:text-[#B6DFED]/55 outline-none focus:border-[#B6DFED]"
+                  className="px-2.5 py-1.5 rounded-lg border sl-input text-xs outline-none"
                 />
               </div>
               <input
                 type="text"
                 value={handoverNote}
                 onChange={(e) => setHandoverNote(e.target.value)}
-                placeholder="Tóm tắt vấn đề bạn muốn Chuyên gia hỗ trợ sâu..."
-                className="w-full px-2.5 py-1.5 rounded-lg bg-white/10 border border-[#B6DFED]/30 text-xs text-white placeholder:text-[#B6DFED]/55 outline-none focus:border-[#B6DFED]"
+                placeholder="Nội dung cần Luật sư tư vấn chuyên sâu..."
+                className="w-full px-2.5 py-1.5 rounded-lg border sl-input text-xs outline-none"
               />
               <button
                 type="button"
                 onClick={() => void handleConfirmHandover()}
                 disabled={sending}
-                className="w-full py-2 rounded-xl bg-[#B6DFED] text-[#002941] font-extrabold text-xs hover:opacity-95 transition cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full py-2 rounded-xl sl-btn-primary font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
               >
                 {sending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Headset className="w-3.5 h-3.5" />
                 )}
-                <span>Bắt đầu chat trực tiếp với Chuyên gia</span>
+                <span>Bắt đầu trò chuyện với Luật sư</span>
               </button>
             </div>
           )}
 
-          {/* Danh sách tin nhắn */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 sl-page">
-            {visitorDetail?.messages.map((m) => renderMessageItem(m, true))}
+          {/* Vùng hội thoại */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 sl-page">
+            {visitorDetail?.messages.map((m) =>
+              renderMessageItem(
+                m,
+                true,
+                visitorDetail.session.assigned_lawyer_name
+              )
+            )}
 
-            {/* Gợi ý câu hỏi mẫu khi mới mở khung chat */}
+            {/* Gợi ý nhanh gọn gàng khi mới mở chat */}
             {visitorDetail &&
               visitorDetail.messages.length <= 1 &&
               currentVisitorMode === "ai" && (
-                <div className="pt-1 space-y-1.5">
-                  <div className="text-[11px] font-bold sl-text-muted px-1">
-                    Câu hỏi gợi ý nhanh:
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {STARTER_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => void handleSendVisitorMsg(prompt)}
-                        disabled={sending}
-                        className="text-left text-[11px] px-2.5 py-1.5 rounded-xl sl-elevated border hover:border-[#002941] dark:hover:border-[#B6DFED] sl-text-primary font-medium transition cursor-pointer"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
+                <div className="pt-1 flex flex-wrap gap-1.5">
+                  {STARTER_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => void handleSendVisitorMsg(prompt)}
+                      disabled={sending}
+                      className="text-left text-[11.5px] px-3 py-1.5 rounded-full sl-surface border hover:border-[#002941] dark:hover:border-[#B6DFED] sl-text-primary font-medium transition cursor-pointer"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
                 </div>
               )}
 
             {sending && (
-              <div className="flex items-center gap-2 text-xs sl-text-secondary px-2 py-1">
+              <div className="flex items-center gap-2 text-xs sl-text-muted px-1">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>
                   {currentVisitorMode === "ai"
-                    ? "Đang đối chiếu dữ liệu PostgreSQL & phân tích câu trả lời..."
-                    : "Đang gửi tin nhắn tới Chuyên gia..."}
+                    ? "Đang tra cứu quy định..."
+                    : "Đang gửi tới Luật sư..."}
                 </span>
               </div>
             )}
             <div ref={visitorEndRef} />
           </div>
 
-          {/* Ô nhập câu hỏi / nhắn tin trực tiếp */}
+          {/* Thanh nhập câu hỏi gọn đẹp */}
           <div className="p-3 sl-surface border-t shrink-0">
-            <div className="flex items-end gap-2">
-              <textarea
-                rows={2}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
@@ -935,21 +1030,21 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                 }}
                 placeholder={
                   currentVisitorMode === "ai"
-                    ? "Nhập câu hỏi pháp luật hoặc hỏi về dữ liệu/tính năng trên web..."
-                    : "Nhập tin nhắn gửi trực tiếp cho Chuyên gia..."
+                    ? "Nhập câu hỏi pháp luật cần tư vấn..."
+                    : `Nhắn trực tiếp cho ${activeLawyerTitle}...`
                 }
-                className="flex-1 px-3 py-2 rounded-xl border sl-input text-xs resize-none outline-none leading-relaxed"
+                className="flex-1 h-10 px-3.5 rounded-xl border sl-input text-xs outline-none"
               />
               <button
                 type="button"
                 onClick={() => void handleSendVisitorMsg()}
                 disabled={sending || !inputText.trim()}
-                className="h-10 px-3.5 rounded-xl sl-btn-primary font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+                className="h-10 px-3.5 rounded-xl sl-btn-primary font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
               >
                 {sending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Send className="w-4 h-4" />
+                  <Send className="w-3.5 h-3.5" />
                 )}
                 <span>Gửi</span>
               </button>
@@ -959,12 +1054,11 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* CHẾ ĐỘ 2: BÀN TRỰC TƯ VẤN CHUYÊN GIA (CHỦ WEB NHẮN TIN TRỰC TIẾP)      */}
+      {/* CHẾ ĐỘ 2: BÀN TRỰC LUẬT SƯ (ĐẶT TÊN LUẬT SƯ & ĐẶT TÊN KHÁCH TRẢ LỜI)   */}
       {/* ===================================================================== */}
       {viewMode === "expert" && (
         <div className="flex-1 flex flex-col min-h-0 sl-page">
           {!expertToken ? (
-            /* Màn hình đăng nhập Chuyên gia */
             <div className="flex-1 flex items-center justify-center p-6">
               <form
                 onSubmit={(e) => void handleExpertLogin(e)}
@@ -972,28 +1066,27 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
               >
                 <div className="flex items-center gap-2.5">
                   <div className="w-10 h-10 rounded-xl bg-[#002941] text-[#B6DFED] flex items-center justify-center">
-                    <Lock className="w-5 h-5" />
+                    <Scale className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-extrabold sl-text-primary">
-                      Đăng nhập Chế độ Chuyên gia
+                      Đăng nhập Bàn Trực Luật sư
                     </h3>
                     <p className="text-[11px] sl-text-muted">
-                      Nhắn tin tư vấn trực tiếp với người dùng & cấu hình Gemini
-                      AI
+                      Trả lời trực tiếp khách hàng & cài đặt tên Luật sư
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold sl-text-secondary block">
-                    Mật khẩu Chuyên gia
+                    Mật khẩu quản trị
                   </label>
                   <input
                     type="password"
                     value={expertPasswordInput}
                     onChange={(e) => setExpertPasswordInput(e.target.value)}
-                    placeholder="Nhập mật khẩu quản trị chuyên gia..."
+                    placeholder="Nhập mật khẩu..."
                     className="w-full px-3 py-2 rounded-xl border sl-input text-xs outline-none"
                     autoFocus
                   />
@@ -1014,14 +1107,13 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                   ) : (
                     <ShieldCheck className="w-4 h-4" />
                   )}
-                  <span>Mở Bàn Tư vấn Trực tiếp</span>
+                  <span>Vào Bàn Trực</span>
                 </button>
               </form>
             </div>
           ) : (
-            /* Đã đăng nhập Chuyên gia */
             <>
-              {/* Thanh chuyển tab Hộp thư Trực tiếp <-> Cấu hình Gemini API */}
+              {/* Thanh công cụ Bàn trực */}
               <div className="px-3.5 py-2 sl-elevated border-b flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -1034,7 +1126,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                     }`}
                   >
                     <Headset className="w-3.5 h-3.5" />
-                    <span>Hộp thư Khách ({expertSessions.length})</span>
+                    <span>Hội thoại ({expertSessions.length})</span>
                     {totalExpertWaitingBadge > 0 && (
                       <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">
                         {totalExpertWaitingBadge}
@@ -1052,45 +1144,27 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                     }`}
                   >
                     <Settings className="w-3.5 h-3.5" />
-                    <span>Cấu hình Gemini AI & Mật khẩu</span>
+                    <span>Cài đặt Luật sư & AI</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void refreshExpertInbox(
-                        expertToken,
-                        selectedExpertSessionId
-                      )
-                    }
-                    className="p-1.5 rounded-lg sl-surface border sl-text-secondary hover:sl-text-primary cursor-pointer"
-                    title="Làm mới danh sách"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExpertToken("");
-                      window.localStorage.removeItem(
-                        "smart_legal_expert_token"
-                      );
-                    }}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg sl-surface border text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <LogOut className="w-3 h-3" />
-                    <span>Đăng xuất</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpertToken("");
+                    window.localStorage.removeItem("smart_legal_expert_token");
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg sl-surface border text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>Đăng xuất</span>
+                </button>
               </div>
 
               {expertTab === "inbox" ? (
-                /* BỐ CỤC 2 CỘT: DANH SÁCH KHÁCH & KHUNG NHẮN TIN TRỰC TIẾP */
                 <div className="flex-1 flex flex-col sm:flex-row min-h-0">
-                  {/* Cột trái: Danh sách hội thoại */}
-                  <div className="w-full sm:w-64 border-b sm:border-b-0 sm:border-r sl-surface flex flex-col shrink-0 max-h-44 sm:max-h-none">
+                  {/* Cột trái: Danh sách khách */}
+                  <div className="w-full sm:w-60 border-b sm:border-b-0 sm:border-r sl-surface flex flex-col shrink-0 max-h-40 sm:max-h-none">
                     <div className="p-2 border-b flex items-center gap-1">
                       <button
                         type="button"
@@ -1112,14 +1186,14 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                             : "sl-elevated sl-text-secondary"
                         }`}
                       >
-                        Cần tư vấn
+                        Chờ Luật sư
                       </button>
                     </div>
 
                     <div className="flex-1 overflow-y-auto divide-y">
                       {expertSessions.length === 0 ? (
                         <div className="p-4 text-center text-xs sl-text-muted">
-                          Chưa có phiên hội thoại nào từ người dùng.
+                          Chưa có hội thoại nào.
                         </div>
                       ) : (
                         expertSessions.map((sess) => {
@@ -1129,9 +1203,10 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                             <button
                               key={sess.session_id}
                               type="button"
-                              onClick={() =>
-                                setSelectedExpertSessionId(sess.session_id)
-                              }
+                              onClick={() => {
+                                setSelectedExpertSessionId(sess.session_id);
+                                setEditingCustomer(false);
+                              }}
                               className={`w-full text-left p-2.5 transition cursor-pointer ${
                                 active
                                   ? "bg-[#B6DFED]/45 dark:bg-[#B6DFED]/15"
@@ -1149,8 +1224,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                                 )}
                               </div>
                               {sess.visitor_contact && (
-                                <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
-                                  LH: {sess.visitor_contact}
+                                <div className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
+                                  {sess.visitor_contact}
                                 </div>
                               )}
                               <div className="flex items-center justify-between gap-1 mt-1">
@@ -1164,20 +1239,15 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                                   }`}
                                 >
                                   {sess.mode === "waiting_expert"
-                                    ? "Chờ Chuyên gia"
+                                    ? "Chờ Luật sư"
                                     : sess.mode === "expert_active"
                                     ? "Đang tư vấn"
-                                    : "Chat AI"}
+                                    : "AI"}
                                 </span>
                                 <span className="text-[10px] sl-text-muted">
                                   {formatTimeShort(sess.updated_at)}
                                 </span>
                               </div>
-                              {sess.last_message_preview && (
-                                <div className="text-[11px] sl-text-muted line-clamp-1 mt-1">
-                                  {sess.last_message_preview}
-                                </div>
-                              )}
                             </button>
                           );
                         })
@@ -1185,55 +1255,141 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                     </div>
                   </div>
 
-                  {/* Cột phải: Toàn bộ nội dung chat & ô Chuyên gia gõ trả lời trực tiếp */}
+                  {/* Cột phải: Hội thoại & Đặt tên khách + Đặt tên Luật sư trả lời */}
                   <div className="flex-1 flex flex-col min-h-0">
                     {selectedExpertDetail ? (
                       <>
-                        <div className="px-3.5 py-2 sl-surface border-b flex items-center justify-between gap-2 shrink-0">
-                          <div className="min-w-0">
-                            <div className="text-xs font-extrabold sl-text-primary truncate">
-                              {selectedExpertDetail.session.visitor_name}
-                              {selectedExpertDetail.session.visitor_contact
-                                ? ` • ${selectedExpertDetail.session.visitor_contact}`
-                                : ""}
-                            </div>
-                            <div className="text-[10px] sl-text-muted">
-                              Mã phiên: {selectedExpertDetail.session.session_id}
-                            </div>
-                          </div>
+                        {/* Đầu khung hội thoại: Cho phép đặt tên cho người khách đang trả lời ngay tại chỗ */}
+                        <div className="px-3.5 py-2 sl-surface border-b shrink-0">
+                          {!editingCustomer ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="min-w-0">
+                                  <div className="text-xs font-extrabold sl-text-primary truncate flex items-center gap-1.5">
+                                    <span>
+                                      {selectedExpertDetail.session.visitor_name}
+                                    </span>
+                                    {selectedExpertDetail.session
+                                      .visitor_contact && (
+                                      <span className="font-semibold sl-text-muted">
+                                        •{" "}
+                                        {
+                                          selectedExpertDetail.session
+                                            .visitor_contact
+                                        }
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={handleStartEditCustomer}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md sl-elevated border text-[10.5px] font-bold sl-text-secondary hover:border-[#002941] cursor-pointer shrink-0"
+                                  title="Đặt tên hoặc ghi chú cho người khách này"
+                                >
+                                  <Pencil className="w-2.5 h-2.5" />
+                                  <span>Đặt tên khách</span>
+                                </button>
+                              </div>
 
-                          {selectedExpertDetail.session.mode !== "ai" ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleExpertSwitchMode("ai")}
-                              className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#002941] cursor-pointer shrink-0"
-                            >
-                              Hoàn tất (Chuyển lại AI)
-                            </button>
+                              {selectedExpertDetail.session.mode !== "ai" ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleExpertSwitchMode("ai")
+                                  }
+                                  className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#002941] cursor-pointer shrink-0"
+                                >
+                                  Hoàn tất (Trả về AI)
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleExpertSwitchMode("expert_active")
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0"
+                                >
+                                  Tham gia tư vấn
+                                </button>
+                              )}
+                            </div>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleExpertSwitchMode("expert_active")
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0"
+                            <form
+                              onSubmit={(e) => void handleSaveCustomerRename(e)}
+                              className="flex flex-wrap items-center gap-1.5"
                             >
-                              Tham gia tư vấn trực tiếp
-                            </button>
+                              <input
+                                type="text"
+                                value={editCustomerName}
+                                onChange={(e) =>
+                                  setEditCustomerName(e.target.value)
+                                }
+                                placeholder="Đặt tên khách (VD: Anh Nam - Đất đai)"
+                                className="flex-1 min-w-[150px] px-2.5 py-1 rounded-lg border sl-input text-xs outline-none"
+                                autoFocus
+                              />
+                              <input
+                                type="text"
+                                value={editCustomerContact}
+                                onChange={(e) =>
+                                  setEditCustomerContact(e.target.value)
+                                }
+                                placeholder="SĐT / Ghi chú"
+                                className="w-32 px-2.5 py-1 rounded-lg border sl-input text-xs outline-none"
+                              />
+                              <button
+                                type="submit"
+                                disabled={savingCustomerName}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Lưu</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingCustomer(false)}
+                                className="px-2 py-1 rounded-lg sl-elevated border text-xs sl-text-muted cursor-pointer"
+                              >
+                                Hủy
+                              </button>
+                            </form>
                           )}
                         </div>
 
+                        {/* Nội dung tin nhắn */}
                         <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
                           {selectedExpertDetail.messages.map((m) =>
-                            renderMessageItem(m, false)
+                            renderMessageItem(
+                              m,
+                              false,
+                              selectedExpertDetail.session.assigned_lawyer_name
+                            )
                           )}
                           <div ref={expertEndRef} />
                         </div>
 
-                        <div className="p-3 sl-surface border-t shrink-0">
-                          <div className="flex items-end gap-2">
-                            <textarea
-                              rows={2}
+                        {/* Khung gõ trả lời kèm ô chọn/đặt Tên Luật sư hiển thị trực tiếp bên máy khách */}
+                        <div className="p-3 sl-surface border-t space-y-2 shrink-0">
+                          <div className="flex items-center gap-2 text-[11px]">
+                            <span className="font-bold sl-text-muted flex items-center gap-1 shrink-0">
+                              <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                              Tên Luật sư hiển thị:
+                            </span>
+                            <input
+                              type="text"
+                              value={lawyerDisplayName}
+                              onChange={(e) =>
+                                setLawyerDisplayName(e.target.value)
+                              }
+                              placeholder="VD: Luật sư Thành Trung"
+                              className="flex-1 max-w-[240px] px-2.5 py-1 rounded-lg border sl-input text-xs font-bold outline-none"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
                               value={expertReplyText}
                               onChange={(e) =>
                                 setExpertReplyText(e.target.value)
@@ -1244,8 +1400,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                                   void handleSendExpertReply();
                                 }
                               }}
-                              placeholder="Gõ nội dung tư vấn chuyên sâu gửi trực tiếp tới khách hàng..."
-                              className="flex-1 px-3 py-2 rounded-xl border sl-input text-xs resize-none outline-none"
+                              placeholder={`Trả lời cho ${selectedExpertDetail.session.visitor_name}...`}
+                              className="flex-1 h-10 px-3.5 rounded-xl border sl-input text-xs outline-none"
                             />
                             <button
                               type="button"
@@ -1258,85 +1414,77 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                               {expertSending ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
                               ) : (
-                                <Send className="w-4 h-4" />
+                                <Send className="w-3.5 h-3.5" />
                               )}
-                              <span>Trả lời khách</span>
+                              <span>Gửi</span>
                             </button>
                           </div>
                         </div>
                       </>
                     ) : (
                       <div className="flex-1 flex items-center justify-center p-6 text-xs sl-text-muted text-center">
-                        Chọn một cuộc hội thoại ở cột bên trái để xem lịch sử và
-                        nhắn tin trực tiếp với khách.
+                        Chọn một cuộc hội thoại bên trái để bắt đầu tư vấn.
                       </div>
                     )}
                   </div>
                 </div>
               ) : (
-                /* TAB CẤU HÌNH GEMINI API MODEL CAO NHẤT & MẬT KHẨU CHUYÊN GIA */
+                /* TAB CÀI ĐẶT TÊN LUẬT SƯ MẶC ĐỊNH, GEMINI API & MẬT KHẨU */
                 <div className="flex-1 overflow-y-auto p-5">
                   <form
                     onSubmit={(e) => void handleSaveExpertConfig(e)}
                     className="max-w-lg mx-auto p-5 rounded-2xl sl-surface border space-y-4"
                   >
                     <div className="flex items-center justify-between gap-2 pb-2 border-b">
-                      <div>
-                        <h4 className="text-sm font-extrabold sl-text-primary flex items-center gap-1.5">
-                          <KeyRound className="w-4 h-4" />
-                          <span>Cấu hình Gemini API & Model cao nhất</span>
-                        </h4>
-                        <p className="text-[11px] sl-text-muted mt-0.5">
-                          Tự động ưu tiên Model Gemini mạnh nhất trên khóa API
-                          của bạn
-                        </p>
-                      </div>
+                      <h4 className="text-sm font-extrabold sl-text-primary flex items-center gap-1.5">
+                        <KeyRound className="w-4 h-4" />
+                        <span>Cài đặt Tên Luật sư & Gemini AI</span>
+                      </h4>
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                           expertConfig?.ai_ready
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                             : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                         }`}
                       >
                         {expertConfig?.ai_ready
-                          ? `Đang chạy: ${
-                              expertConfig.resolved_top_model || "Gemini AI"
-                            }`
+                          ? `AI: ${expertConfig.resolved_top_model || "Đã bật"}`
                           : "Chưa gắn API Key"}
                       </span>
                     </div>
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold sl-text-secondary block">
-                        Khóa Gemini API (`GEMINI_API_KEY`)
+                        Tên Luật sư mặc định khi trả lời khách
+                      </label>
+                      <input
+                        type="text"
+                        value={defaultLawyerInput}
+                        onChange={(e) => setDefaultLawyerInput(e.target.value)}
+                        placeholder="VD: Luật sư Thành Trung"
+                        className="w-full px-3 py-2 rounded-xl border sl-input text-xs font-bold outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold sl-text-secondary block">
+                        Khóa Gemini API
                         {expertConfig?.masked_api_key
-                          ? ` — Hiện tại: ${expertConfig.masked_api_key}`
+                          ? ` (${expertConfig.masked_api_key})`
                           : ""}
                       </label>
                       <input
                         type="password"
                         value={apiKeyInput}
                         onChange={(e) => setApiKeyInput(e.target.value)}
-                        placeholder="Dán mã AIza... lấy từ https://aistudio.google.com/apikey"
+                        placeholder="Bỏ trống nếu giữ nguyên khóa hiện tại..."
                         className="w-full px-3 py-2 rounded-xl border sl-input text-xs outline-none"
                       />
-                      <p className="text-[11px] sl-text-muted">
-                        Lấy khóa miễn phí tại{" "}
-                        <a
-                          href="https://aistudio.google.com/apikey"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="underline font-bold sl-text-primary"
-                        >
-                          Google AI Studio (aistudio.google.com/apikey)
-                        </a>
-                        . Khóa được lưu bảo mật riêng trên máy chủ.
-                      </p>
                     </div>
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold sl-text-secondary block">
-                        Chế độ Model Gemini
+                        Model Gemini ưu tiên
                       </label>
                       <select
                         value={modelSelect}
@@ -1353,10 +1501,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                             "gemini-4-carbon",
                             "gemini-4-neon",
                             "gemini-4-hydrogen",
-                            "gemini-3.1-pro-preview",
                             "gemini-3.8-flash",
-                            "gemini-2.5-pro",
-                            "gemini-2.5-flash",
                           ]
                         ).map((m) => (
                           <option key={m} value={m}>
@@ -1368,13 +1513,13 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
 
                     <div className="space-y-1.5 pt-2 border-t">
                       <label className="text-xs font-bold sl-text-secondary block">
-                        Đổi mật khẩu Chuyên gia (bỏ trống nếu giữ nguyên)
+                        Đổi mật khẩu Bàn trực (bỏ trống nếu giữ nguyên)
                       </label>
                       <input
                         type="password"
                         value={newPasswordInput}
                         onChange={(e) => setNewPasswordInput(e.target.value)}
-                        placeholder="Nhập mật khẩu mới cho Bàn trực Chuyên gia..."
+                        placeholder="Nhập mật khẩu mới..."
                         className="w-full px-3 py-2 rounded-xl border sl-input text-xs outline-none"
                       />
                     </div>
@@ -1396,7 +1541,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                       ) : (
                         <CheckCircle2 className="w-4 h-4" />
                       )}
-                      <span>Lưu cấu hình</span>
+                      <span>Lưu cài đặt</span>
                     </button>
                   </form>
                 </div>
