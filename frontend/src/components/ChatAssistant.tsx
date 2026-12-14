@@ -58,10 +58,12 @@ const STARTER_PROMPTS = [
   "Tôi muốn liên hệ nhắn tin trực tiếp với Chuyên gia",
 ];
 
-function getOrCreateSessionId(): string {
+function getOrCreateSessionId(forceNew: boolean = false): string {
   const key = "smart_legal_chat_session_id";
-  const existing = window.localStorage.getItem(key);
-  if (existing && existing.length >= 8) return existing;
+  if (!forceNew) {
+    const existing = window.localStorage.getItem(key);
+    if (existing && existing.length >= 8) return existing;
+  }
   const generated =
     "sl_" +
     Date.now().toString(36) +
@@ -108,8 +110,16 @@ function renderFormattedMessage(text: string): React.ReactNode {
     <div className="space-y-1.5 leading-relaxed text-[13px]">
       {lines.map((rawLine, idx) => {
         const trimmed = rawLine.trim();
-        if (!trimmed) {
+        if (!trimmed || trimmed === "---") {
           return <div key={idx} className="h-1" />;
+        }
+        const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
+        if (headingMatch) {
+          return (
+            <div key={idx} className="font-extrabold pt-1 text-[13px]">
+              {renderInlineSegments(headingMatch[1])}
+            </div>
+          );
         }
         const bulletMatch = trimmed.match(/^([-*•]|\d+\.)\s+(.*)$/);
         if (bulletMatch) {
@@ -148,7 +158,9 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   onOpenCitationInReader,
   onNotify,
 }) => {
-  const [sessionId] = useState<string>(() => getOrCreateSessionId());
+  const [sessionId, setSessionId] = useState<string>(() =>
+    getOrCreateSessionId()
+  );
   const [expanded, setExpanded] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"visitor" | "expert">("visitor");
 
@@ -222,7 +234,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
 
   useEffect(() => {
     void loadVisitorSession(isOpen && viewMode === "visitor");
-  }, [isOpen, viewMode]);
+  }, [isOpen, viewMode, sessionId]);
 
   useEffect(() => {
     const mode = visitorDetail?.session.mode || "ai";
@@ -767,26 +779,44 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
               </span>
             </div>
 
-            {currentVisitorMode === "ai" ? (
-              <button
-                type="button"
-                onClick={() => setShowHandoverForm((prev) => !prev)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#002941] text-[#B6DFED] text-[11px] font-bold hover:opacity-90 transition cursor-pointer shrink-0"
-              >
-                <Headset className="w-3 h-3" />
-                <span>Liên hệ Chuyên gia</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleReturnToAI()}
-                disabled={sending}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg sl-surface border text-[11px] font-bold sl-text-primary hover:border-[#002941] transition cursor-pointer shrink-0"
-              >
-                <Bot className="w-3 h-3" />
-                <span>Quay về hỏi AI</span>
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {currentVisitorMode === "ai" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const freshId = getOrCreateSessionId(true);
+                    setSessionId(freshId);
+                    setShowHandoverForm(false);
+                  }}
+                  disabled={sending}
+                  className="p-1.5 rounded-lg sl-surface border sl-text-secondary hover:border-[#002941] transition cursor-pointer"
+                  title="Tạo cuộc trò chuyện mới"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                </button>
+              )}
+
+              {currentVisitorMode === "ai" ? (
+                <button
+                  type="button"
+                  onClick={() => setShowHandoverForm((prev) => !prev)}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#002941] text-[#B6DFED] text-[11px] font-bold hover:opacity-90 transition cursor-pointer shrink-0"
+                >
+                  <Headset className="w-3 h-3" />
+                  <span>Liên hệ Chuyên gia</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleReturnToAI()}
+                  disabled={sending}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg sl-surface border text-[11px] font-bold sl-text-primary hover:border-[#002941] transition cursor-pointer shrink-0"
+                >
+                  <Bot className="w-3 h-3" />
+                  <span>Quay về hỏi AI</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Hộp thông tin kết nối Chuyên gia trực tiếp (mở khi bấm Liên hệ Chuyên gia) */}

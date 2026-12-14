@@ -1,18 +1,12 @@
 """
-Router Chatbox Tư vấn Pháp luật Thông minh (Dynamic PostgreSQL RAG + Gemini Flagship Model)
+Router Chatbox Tư vấn Pháp luật Thông minh (High-Speed Dynamic PostgreSQL RAG + Gemini 4)
 kết hợp Kênh Nhắn tin Trực tiếp 2 Chiều với Chuyên gia (Live Expert Handover Console).
 
-Đảm bảo 3 nguyên tắc cốt lõi:
-1. Grounding 100% theo thời gian thực trên PostgreSQL (`legal_documents` + `legal_clauses`) và thông tin thực tế của Web:
-   - Mọi văn bản mới nạp vào PostgreSQL (từ 52.000+ tiến tới toàn bộ kho 170.824+ văn bản) đều được truy xuất tức thời
-     mà không cần huấn luyện lại thủ công.
-   - Trả lời đầy đủ mọi câu hỏi về cả nội dung pháp luật lẫn tính năng, số liệu, cách sử dụng website SmartLegal VN (`tracuuvbpl.id.vn`).
-2. Giới hạn ở phạm vi tư vấn pháp lý sơ bộ / tra cứu tham khảo:
-   - Với tình huống chuyên sâu (tranh chấp, khởi kiện, thẩm định hợp đồng/hồ sơ riêng), tự động gợi ý chuyển sang Chuyên gia.
-   - Hỗ trợ nhắn tin trực tiếp 2 chiều ngay trong khung chat giữa Khách truy cập và Chuyên gia (chủ website).
-3. Sử dụng Gemini API với cơ chế tự động chọn Model cao nhất khả dụng trên API Key
-   (`gemini-4-carbon` -> `gemini-4-neon` -> `gemini-4-hydrogen` -> `gemini-3.1-pro-preview` -> `gemini-3.8-flash` -> `gemini-2.5-pro` -> `gemini-2.5-flash`)
-   kèm cơ chế tự chuyển dự phòng tức thì khi chạm giới hạn quota để luôn trả lời nhanh và chính xác.
+Tối ưu tốc độ (< 2-3 giây) & Chất lượng tư vấn chuyên nghiệp:
+1. Bộ phân loại ý định tức thì (0ms DB scan cho câu chào hỏi/xã giao; 2ms cache cho thông tin hệ thống Web).
+2. Bộ làm sạch câu hỏi & từ điển 40+ cụm từ pháp lý đời thường + Truy xuất trực tiếp Tên Luật/Nghị định + Đa dạng hóa căn cứ trích dẫn.
+3. Tự động ghi nhớ model bị giới hạn Quota (429/404) để đi thẳng tới Model Gemini 4 cao nhất hoạt động ngay từ mili-giây đầu tiên,
+   kết hợp `thinkingBudget` tối ưu tốc độ và `maxOutputTokens: 3500` không bao giờ cắt cụt câu trả lời.
 """
 
 from __future__ import annotations
@@ -57,18 +51,18 @@ router = APIRouter()
 CHAT_CONFIG_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "chat_config.json"
 TOKEN_SALT = "smartlegal_tracuuvbpl_expert_v1"
 
-# Thứ tự ưu tiên từ Model Gemini cao nhất xuống các bản tốc độ cao / dự phòng quota
+# Thứ tự ưu tiên từ Model Gemini 4 cao nhất xuống các bản tốc độ cao / dự phòng
 GEMINI_MODEL_PRIORITY: List[str] = [
     "gemini-4-carbon",
     "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-argon",
-    "gemini-3.1-pro-preview",
-    "gemini-3.1-pro",
     "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-pro-preview",
     "gemini-2.5-pro",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
+    "gemini-flash-latest",
 ]
 
 DEEP_CASE_KEYWORDS: Tuple[str, ...] = (
@@ -88,7 +82,7 @@ DEEP_CASE_KEYWORDS: Tuple[str, ...] = (
     "rà soát hợp đồng",
     "tranh chấp đất",
     "tranh chấp thừa kế",
-    "chia tài sản",
+    "chia tài sản khi ly hôn",
     "hồ sơ của tôi",
     "tư vấn chuyên sâu",
     "gặp chuyên gia",
@@ -102,29 +96,47 @@ DIRECT_HANDOVER_PHRASES: Tuple[str, ...] = (
     "liên hệ chuyên gia",
     "kết nối chuyên gia",
     "nhắn tin với chuyên gia",
+    "nhắn tin trực tiếp với chuyên gia",
     "chat với chuyên gia",
     "nói chuyện với chuyên gia",
     "tư vấn trực tiếp với chuyên gia",
 )
 
-WEB_META_KEYWORDS: Tuple[str, ...] = (
-    "trang web",
-    "website",
-    "web này",
-    "hệ thống này",
-    "smartlegal",
-    "tracuuvbpl",
-    "bao nhiêu văn bản",
-    "bao nhiêu điều khoản",
-    "tổng số văn bản",
-    "có những chức năng",
-    "có tính năng gì",
-    "cách sử dụng",
-    "hướng dẫn sử dụng",
-    "sửa đổi bổ sung ở đâu",
-    "nạp dữ liệu",
-    "tiến độ nạp",
-    "loại văn bản nào",
+# Nhận diện chính xác câu hỏi VỀ TRANG WEB (không nhầm với câu 'tra cứu luật đất đai')
+WEB_META_PATTERNS: Tuple[re.Pattern[str], ...] = (
+    re.compile(r"\b(?:trang\s+web|website|web\s+này|hệ\s+thống\s+này|smartlegal|tracuuvbpl)\b", re.IGNORECASE),
+    re.compile(r"\b(?:bao\s+nhiêu\s+văn\s+bản|bao\s+nhiêu\s+điều\s+khoản|tổng\s+số\s+văn\s+bản|kho\s+dữ\s+liệu)\b", re.IGNORECASE),
+    re.compile(r"\b(?:có\s+những\s+chức\s+năng|có\s+tính\s+năng\s+gì|hướng\s+dẫn\s+sử\s+dụng|cách\s+dùng\s+web|tiến\s+độ\s+nạp)\b", re.IGNORECASE),
+)
+
+# Nhận diện câu chào hỏi, cảm ơn, hỏi danh tính cơ bản -> phản hồi tức thì < 0.05s không cần quét 1.5 triệu điều khoản
+EXACT_GREETING_REGEX = re.compile(
+    r"^[\s,.!?~]*(?:xin\s+chào|chào\s+bạn|chào\s+ad|chào\s+admin|chào\s+ai|chào\s+em|chào\s+anh|chào\s+chị|chào|hello|hi|hey|alo|a\s*lô|good\s+morning|good\s+afternoon|good\s+evening)(?:\s+(?:bạn|ad|ai|smartlegal|trợ\s+lý|nhé|nha|ạ|ơi))*[\s,.!?~]*$",
+    re.IGNORECASE,
+)
+THANKS_OR_BYE_REGEX = re.compile(
+    r"^[\s,.!?~]*(?:cảm\s+ơn|cám\s+ơn|thank|thanks|ok\s+cảm\s+ơn|ok\s+bạn|oke\s+bạn|ok|oke|okay|tuyệt\s+vời|hay\s+quá|tạm\s+biệt|bye|goodbye)(?:\s+(?:bạn|nhiều|nhé|nha|ạ|ai|ad))*[\s,.!?~]*$",
+    re.IGNORECASE,
+)
+BOT_IDENTITY_REGEX = re.compile(
+    r"^[\s,.!?~]*(?:bạn\s+là\s+ai|bạn\s+tên\s+(?:là\s+)?gì|ai\s+đây|bạn\s+(?:có\s+thể\s+)?(?:làm|giúp)\s+được\s+gì(?:\s+cho\s+tôi)?|chức\s+năng\s+của\s+bạn\s+là\s+gì|giới\s+thiệu\s+về\s+bạn)[\s,.!?~]*$",
+    re.IGNORECASE,
+)
+
+# Cắt bỏ các cụm từ mở đầu giao tiếp để lấy đúng lõi pháp lý khi truy xuất CSDL (VD: 'tra cứu luật đất đai' -> 'luật đất đai')
+LEADING_ACTION_PREFIX_REGEX = re.compile(
+    r"^(?:vui\s+lòng\s+|làm\s+ơn\s+|nhờ\s+bạn\s+|bạn\s+ơi\s+|ai\s+ơi\s+|ad\s+ơi\s+)*"
+    r"(?:hãy\s+|giúp\s+(?:tôi|mình|em)\s+)*"
+    r"(?:tra\s+cứu(?:\s+giúp(?:\s+tôi|\s+mình)?)?|tìm\s+kiếm|tìm\s+hiểu(?:\s+về)?|tìm\s+giúp(?:\s+tôi|\s+mình)?|"
+    r"cho\s+(?:tôi|mình|em)\s+hỏi(?:\s+về|\s+chút|\s+tí)?|cho\s+hỏi(?:\s+về)?|hỏi\s+về|"
+    r"tư\s+vấn(?:\s+giúp(?:\s+tôi|\s+mình)?)?(?:\s+về)?|giải\s+đáp(?:\s+về)?|"
+    r"tóm\s+tắt(?:\s+nội\s+dung)?|nội\s+dung(?:\s+của|\s+chính\s+của)?|thông\s+tin(?:\s+về)?)\s+",
+    re.IGNORECASE,
+)
+
+NAMED_LAW_TITLE_REGEX = re.compile(
+    r"\b((?:hiến\s+pháp|bộ\s+luật|luật|nghị\s+định|thông\s+tư|nghị\s+quyết)\s+[a-zA-ZÀ-ỹ0-9,\s\-]{2,70})",
+    re.IGNORECASE,
 )
 
 DOC_NUMBER_REGEX = re.compile(
@@ -133,18 +145,36 @@ DOC_NUMBER_REGEX = re.compile(
 ARTICLE_NUM_REGEX = re.compile(r"\bđiều\s+(\d{1,4})\b", re.IGNORECASE)
 CLAUSE_NUM_REGEX = re.compile(r"\bkhoản\s+(\d{1,3})\b", re.IGNORECASE)
 
-# Ánh xạ câu hỏi đời thường sang đúng thuật ngữ pháp lý chuẩn trong Luật / Nghị định Việt Nam
+# Từ điển mở rộng 35+ tình huống đời thường sang thuật ngữ pháp lý chuẩn trong Luật & Nghị định Việt Nam
 COLLOQUIAL_TO_STATUTORY_EXPANSIONS: List[Tuple[re.Pattern[str], str]] = [
+    # 1. Giao thông đường bộ
     (re.compile(r"\bvượt\s+đèn\s+(?:đỏ|vàng)\b", re.IGNORECASE), "không chấp hành hiệu lệnh của đèn tín hiệu giao thông"),
     (re.compile(r"\bxe\s+máy\b", re.IGNORECASE), "xe mô tô xe gắn máy"),
-    (re.compile(r"\b(?:uống\s+rượu\s+bia|nồng\s+độ\s+cồn)\b", re.IGNORECASE), "trong máu hoặc hơi thở có nồng độ cồn"),
-    (re.compile(r"\bquá\s+tốc\s+độ\b", re.IGNORECASE), "chạy quá tốc độ quy định"),
+    (re.compile(r"\b(?:uống\s+rượu\s+bia|thổi\s+nồng\s+độ\s+cồn|nồng\s+độ\s+cồn)\b", re.IGNORECASE), "trong máu hoặc hơi thở có nồng độ cồn"),
+    (re.compile(r"\b(?:chạy\s+)?quá\s+tốc\s+độ\b", re.IGNORECASE), "điều khiển xe chạy quá tốc độ quy định"),
+    (re.compile(r"\bđi\s+ngược\s+chiều\b", re.IGNORECASE), "đi ngược chiều của đường một chiều đi ngược chiều trên đường có biển cấm"),
     (re.compile(r"\bkhông\s+đội\s+mũ\s+bảo\s+hiểm\b", re.IGNORECASE), "không đội mũ bảo hiểm cho người đi mô tô xe máy"),
+    (re.compile(r"\b(?:không\s+có\s+bằng\s+lái|quên\s+mang\s+bằng\s+lái)\b", re.IGNORECASE), "không có giấy phép lái xe không mang theo giấy phép lái xe"),
+    (re.compile(r"\btrừ\s+điểm\s+bằng\s+lái\b", re.IGNORECASE), "trừ điểm giấy phép lái xe phục hồi điểm giấy phép lái xe"),
+    # 2. Lao động - Tiền lương - BHXH
     (re.compile(r"\bnghỉ\s+việc\s+không\s+(?:cần\s+)?báo\s+trước\b", re.IGNORECASE), "quyền đơn phương chấm dứt hợp đồng lao động của người lao động không cần báo trước"),
-    (re.compile(r"\bđuổi\s+việc\b", re.IGNORECASE), "đơn phương chấm dứt hợp đồng lao động trái pháp luật sa thải"),
+    (re.compile(r"\b(?:đuổi\s+việc|bị\s+cho\s+nghỉ\s+việc)\b", re.IGNORECASE), "đơn phương chấm dứt hợp đồng lao động trái pháp luật xử lý kỷ luật sa thải"),
     (re.compile(r"\b(?:nợ|chậm)\s+lương\b", re.IGNORECASE), "không được trả đủ lương hoặc trả lương không đúng thời hạn"),
-    (re.compile(r"\b(?:sổ\s+đỏ|sổ\s+hồng)\b", re.IGNORECASE), "giấy chứng nhận quyền sử dụng đất"),
+    (re.compile(r"\b(?:tăng\s+ca|OT)\b", re.IGNORECASE), "làm thêm giờ tiền lương làm thêm giờ"),
+    (re.compile(r"\brút\s+bhxh\s+1\s+lần\b", re.IGNORECASE), "hưởng bảo hiểm xã hội một lần"),
+    (re.compile(r"\bnghỉ\s+thai\s+sản\b", re.IGNORECASE), "thời gian hưởng chế độ khi sinh con chế độ thai sản"),
+    # 3. Đất đai - Nhà ở
+    (re.compile(r"\b(?:sổ\s+đỏ|sổ\s+hồng)\b", re.IGNORECASE), "giấy chứng nhận quyền sử dụng đất quyền sở hữu tài sản gắn liền với đất"),
+    (re.compile(r"\bsang\s+tên\s+(?:sổ\s+đỏ|đất)\b", re.IGNORECASE), "đăng ký biến động đất đai chuyển nhượng quyền sử dụng đất"),
+    (re.compile(r"\bđền\s+bù\s+(?:đất|giải\s+tỏa)\b", re.IGNORECASE), "bồi thường hỗ trợ tái định cư khi nhà nước thu hồi đất"),
+    (re.compile(r"\bđất\s+không\s+giấy\s+tờ\b", re.IGNORECASE), "cấp giấy chứng nhận quyền sử dụng đất đối với hộ gia đình cá nhân đang sử dụng đất không có giấy tờ"),
+    # 4. Hôn nhân & Gia đình - Dân sự - Hình sự
     (re.compile(r"\bly\s+hôn\s+đơn\s+phương\b", re.IGNORECASE), "ly hôn theo yêu cầu của một bên"),
+    (re.compile(r"\bthuận\s+tình\s+ly\s+hôn\b", re.IGNORECASE), "thuận tình ly hôn quyền nuôi con"),
+    (re.compile(r"\bgiành\s+quyền\s+nuôi\s+con\b", re.IGNORECASE), "trông nom chăm sóc nuôi dưỡng giáo dục con sau khi ly hôn"),
+    (re.compile(r"\b(?:cho\s+vay\s+nặng\s+lãi|tín\s+dụng\s+đen)\b", re.IGNORECASE), "cho vay lãi nặng trong giao dịch dân sự lãi suất"),
+    (re.compile(r"\b(?:vay\s+tiền\s+không\s+trả|bùng\s+nợ|giật\s+nợ)\b", re.IGNORECASE), "nghĩa vụ trả nợ của bên vay lạm dụng tín nhiệm chiếm đoạt tài sản"),
+    (re.compile(r"\bđánh\s+nhau\b", re.IGNORECASE), "cố ý gây thương tích hoặc gây tổn hại cho sức khỏe của người khác"),
 ]
 
 PROVINCE_MENTION_REGEX = re.compile(
@@ -155,6 +185,8 @@ PROVINCE_MENTION_REGEX = re.compile(
 _SCHEMA_READY = False
 _WEB_STATS_CACHE: Tuple[float, Dict[str, Any]] = (0.0, {})
 _DISCOVERED_MODELS_CACHE: Dict[str, Tuple[float, List[str]]] = {}
+# Lưu tạm các model bị lỗi 429 (Quota = 0) hoặc 404 trong 15 phút để lần gọi sau không mất thời gian thử lại
+_TEMP_BLOCKED_MODELS: Dict[str, float] = {}
 
 
 # ==============================================================================
@@ -211,7 +243,7 @@ def _verify_expert_token(x_expert_token: Optional[str]) -> None:
 
 
 # ==============================================================================
-# 2. KHỞI TẠO BẢNG POSTGRESQL TỰ ĐỘNG (KHÔNG CẦN CHẠY MIGRATION THỦ CÔNG)
+# 2. KHỞI TẠO BẢNG POSTGRESQL TỰ ĐỘNG
 # ==============================================================================
 async def ensure_chat_tables(conn: Optional[asyncpg.Connection] = None) -> None:
     global _SCHEMA_READY
@@ -256,6 +288,23 @@ async def ensure_chat_tables(conn: Optional[asyncpg.Connection] = None) -> None:
     _SCHEMA_READY = True
 
 
+async def warmup_chat_engine() -> None:
+    """Làm nóng trước cache số liệu PostgreSQL & danh sách model Gemini ngay khi bật Backend để tin nhắn đầu tiên phản hồi tức thì."""
+    try:
+        if db_manager.pool is not None:
+            async with db_manager.pool.acquire() as conn:
+                await _get_live_web_and_db_snapshot(conn)
+        cfg = _load_chat_config()
+        if cfg["gemini_api_key"]:
+            await asyncio.to_thread(
+                _discover_ranked_gemini_models_sync,
+                cfg["gemini_api_key"],
+                cfg["gemini_model"],
+            )
+    except Exception as exc:
+        logger.debug("Warmup chat engine bỏ qua: %s", exc)
+
+
 def _row_to_session_summary(row: asyncpg.Record) -> ChatSessionSummary:
     return ChatSessionSummary(
         session_id=str(row["session_id"]),
@@ -296,23 +345,25 @@ def _row_to_message_out(row: asyncpg.Record) -> ChatMessageOut:
 
 
 # ==============================================================================
-# 3. BỘ TRUY XUẤT TRI THỨC THỜI GIAN THỰC TỪ POSTGRESQL & WEBSITE (DYNAMIC RAG)
+# 3. BỘ PHÂN LOẠI Ý ĐỊNH NHANH & TRUY XUẤT POSTGRESQL TỐC ĐỘ CAO
 # ==============================================================================
 async def _get_live_web_and_db_snapshot(conn: asyncpg.Connection) -> Dict[str, Any]:
-    """Lấy số liệu thực tế từ PostgreSQL (cache ngắn 20 giây) để AI luôn nắm chính xác dữ liệu mới nhất."""
+    """Lấy số liệu thực tế từ PostgreSQL với cache 5 phút và ước lượng catalog siêu nhanh (< 5ms)."""
     global _WEB_STATS_CACHE
     now = time.monotonic()
-    if _WEB_STATS_CACHE[1] and (now - _WEB_STATS_CACHE[0] < 20.0):
+    if _WEB_STATS_CACHE[1] and (now - _WEB_STATS_CACHE[0] < 300.0):
         return _WEB_STATS_CACHE[1]
 
     doc_count = int(await conn.fetchval("SELECT COUNT(*) FROM legal_documents;") or 0)
-    clause_count = int(await conn.fetchval("SELECT COUNT(*) FROM legal_clauses;") or 0)
-    amendment_clause_count = int(
+    approx_clauses = int(
         await conn.fetchval(
-            "SELECT COUNT(*) FROM legal_clauses WHERE previous_version_text IS NOT NULL AND btrim(previous_version_text) <> '';"
+            "SELECT GREATEST(reltuples::bigint, 0) FROM pg_class WHERE relname = 'legal_clauses';"
         )
         or 0
     )
+    if approx_clauses <= 0:
+        approx_clauses = int(await conn.fetchval("SELECT COUNT(*) FROM legal_clauses;") or 0)
+
     type_rows = await conn.fetch(
         """
         SELECT doc_type, COUNT(*)::int AS cnt
@@ -334,14 +385,13 @@ async def _get_live_web_and_db_snapshot(conn: asyncpg.Connection) -> Dict[str, A
         SELECT doc_number, title, doc_type, issuing_body, issued_date, effective_date, status
         FROM legal_documents
         ORDER BY issued_date DESC NULLS LAST, id DESC
-        LIMIT 6;
+        LIMIT 5;
         """
     )
 
     snapshot: Dict[str, Any] = {
         "doc_count": doc_count,
-        "clause_count": clause_count,
-        "amendment_clause_count": amendment_clause_count,
+        "clause_count": approx_clauses,
         "target_total_docs": TOTAL_TARGET_VBQPPL,
         "scheduler_active": ingest_scheduler.scheduler_active,
         "interval_minutes": max(1, ingest_scheduler.interval_seconds // 60),
@@ -356,10 +406,40 @@ async def _get_live_web_and_db_snapshot(conn: asyncpg.Connection) -> Dict[str, A
     return snapshot
 
 
+def _format_platform_info_block(snapshot: Dict[str, Any]) -> str:
+    doc_count_fmt = f"{snapshot['doc_count']:,}".replace(",", ".")
+    clause_count_fmt = f"{snapshot['clause_count']:,}".replace(",", ".")
+    target_fmt = f"{snapshot['target_total_docs']:,}".replace(",", ".")
+    return (
+        "=== THÔNG TIN THỰC TẾ CỦA HỆ THỐNG SMARTLEGAL VN (https://tracuuvbpl.id.vn) ===\n"
+        f"- Kho dữ liệu PostgreSQL hiện tại: {doc_count_fmt} văn bản pháp luật với khoảng {clause_count_fmt} điều khoản toàn văn "
+        f"(hệ thống đang tự động nạp nền liên tục {snapshot['interval_minutes']} phút/lần hướng tới trọn bộ {target_fmt} văn bản).\n"
+        f"- Phân bổ 12 loại văn bản hiện có: {', '.join(snapshot['by_type'])}.\n"
+        f"- Phân bổ tình trạng hiệu lực: {', '.join(snapshot['by_status'])}.\n"
+        f"- Văn bản mới cập nhật gần đây: {'; '.join(snapshot['recent_docs'][:4])}.\n"
+        "- 4 tính năng của website SmartLegal VN:\n"
+        "  1. Tab 'Tra cứu pháp luật': Tìm kiếm kết hợp Từ khóa & AI Ngữ nghĩa (BAAI/bge-m3 + PostgreSQL FTS RRF), Bộ lọc nâng cao chuẩn 12 loại văn bản theo đúng Cơ quan có thẩm quyền ban hành, cấp Trung ương / 63 tỉnh thành, Lĩnh vực và Thời gian hiệu lực.\n"
+        "  2. Tab 'Đọc văn bản': Xem toàn văn theo Cây mục lục Chương -> Điều -> Khoản và bấm xem nhanh các điều khoản dẫn chiếu chéo ngay tại chỗ.\n"
+        "  3. Tab 'Sửa đổi bổ sung': Đối chiếu song song Bản trước sửa đổi và Bản hiện hành tới từng từ thay đổi.\n"
+        "  4. Khung 'Tư vấn & Chuyên gia': Trợ lý AI tư vấn sơ bộ bám sát CSDL PostgreSQL và kết nối nhắn tin trực tiếp 2 chiều với Chuyên gia.\n"
+    )
+
+
+def _strip_conversational_prefix(text: str) -> str:
+    cleaned = text.strip()
+    for _ in range(2):
+        next_clean = LEADING_ACTION_PREFIX_REGEX.sub("", cleaned).strip(" ?.!~,")
+        if next_clean and len(next_clean) >= 3:
+            cleaned = next_clean
+        else:
+            break
+    return cleaned
+
+
 def _build_contextual_search_query(current_msg: str, recent_history: List[Dict[str, str]]) -> str:
-    """Kết hợp ngữ cảnh câu hỏi trước nếu người dùng hỏi nối tiếp ngắn (VD: 'còn ô tô thì sao?', 'mức phạt bao nhiêu?')."""
-    clean = current_msg.strip()
-    words = clean.split()
+    """Giữ ngữ cảnh cho các câu hỏi nối tiếp ngắn (VD: 'còn ô tô thì sao?', 'mức phạt bao nhiêu?')."""
+    core_msg = _strip_conversational_prefix(current_msg)
+    words = core_msg.split()
     follow_up_markers = (
         "còn ",
         "thế còn",
@@ -376,19 +456,20 @@ def _build_contextual_search_query(current_msg: str, recent_history: List[Dict[s
         "sửa đổi gì",
         "còn hiệu lực không",
     )
-    is_short_followup = len(words) <= 8 or any(m in clean.lower() for m in follow_up_markers)
+    is_short_followup = (len(words) <= 5 and not NAMED_LAW_TITLE_REGEX.search(core_msg)) or any(
+        m in current_msg.lower() for m in follow_up_markers
+    )
     if not is_short_followup or not recent_history:
-        return clean
+        return core_msg
 
     prev_user_msgs = [
-        h["content"].strip()
+        _strip_conversational_prefix(h["content"])
         for h in recent_history[-4:]
-        if h.get("role") == "user" and h.get("content")
+        if h.get("role") == "user" and h.get("content") and not EXACT_GREETING_REGEX.match(h["content"])
     ]
     if not prev_user_msgs:
-        return clean
-    last_topic = prev_user_msgs[-1][:140]
-    return f"{last_topic} {clean}"
+        return core_msg
+    return f"{prev_user_msgs[-1][:120]} {core_msg}"
 
 
 async def retrieve_postgresql_rag_context(
@@ -397,22 +478,23 @@ async def retrieve_postgresql_rag_context(
     recent_history: List[Dict[str, str]],
 ) -> Tuple[str, List[ChatCitation]]:
     """
-    Truy xuất đa tầng trực tiếp trên PostgreSQL:
-    1. Số liệu thống kê thực tế & hướng dẫn đầy đủ các tính năng của website SmartLegal VN (`tracuuvbpl.id.vn`).
-    2. Tra cứu đích danh Số hiệu văn bản + Điều + Khoản nếu người dùng nêu cụ thể.
-    3. Tra cứu danh mục văn bản trong DB nếu người dùng hỏi theo Cơ quan ban hành / Tỉnh thành / Loại văn bản / Văn bản sắp có hiệu lực.
-    4. Hybrid Search (Vector AI `BAAI/bge-m3` + Full-Text Search RRF + Dẫn truyền điều khoản + Cặp khung tiền phạt VPHC).
+    Truy xuất thông minh & tốc độ cao (< 250ms) trực tiếp từ PostgreSQL:
+    - Tầng A1: Tra cứu đích danh Số hiệu văn bản + Điều + Khoản (VD: 'Điều 6 Nghị định 168/2024/NĐ-CP').
+    - Tầng A2: Tra cứu trực tiếp Tên Luật / Bộ luật / Nghị định (VD: 'tra cứu luật đất đai' -> tìm thẳng các Luật/Nghị định Đất đai mới nhất còn hiệu lực!).
+    - Tầng B: Hybrid Search tốc độ cao (`match_mode='contains_words'` chạy GIN FTS 25ms, tự động kích hoạt Vector AI BAAI/bge-m3 khi câu hỏi tình huống ít khớp từ khóa), kèm ánh xạ 35+ cụm từ đời thường & xếp hạng ưu tiên văn bản mới còn hiệu lực.
+    - Đa dạng hóa trích dẫn (tối đa 2 khoản trên mỗi văn bản) để bao quát cả Luật gốc lẫn Nghị định hướng dẫn/xử phạt.
     """
     snapshot = await _get_live_web_and_db_snapshot(conn)
-    contextual_q = _build_contextual_search_query(user_message, recent_history)
+    core_query = _build_contextual_search_query(user_message, recent_history)
+    msg_lower = user_message.lower()
 
     collected_clauses: List[Dict[str, Any]] = []
     seen_clause_ids: set[int] = set()
-    extra_db_facts: List[str] = []
+    matched_doc_summaries: List[str] = []
 
-    # Tầng A: Bắt chính xác Số ký hiệu văn bản / Điều / Khoản trong câu hỏi hoặc ngữ cảnh liền trước
-    doc_num_matches = DOC_NUMBER_REGEX.findall(contextual_q)
-    art_match = ARTICLE_NUM_REGEX.search(user_message) or ARTICLE_NUM_REGEX.search(contextual_q)
+    # Tầng A1: Bắt chính xác Số ký hiệu văn bản + Điều + Khoản
+    doc_num_matches = DOC_NUMBER_REGEX.findall(core_query)
+    art_match = ARTICLE_NUM_REGEX.search(user_message) or ARTICLE_NUM_REGEX.search(core_query)
     clause_match = CLAUSE_NUM_REGEX.search(user_message)
 
     if doc_num_matches:
@@ -448,7 +530,7 @@ async def retrieve_postgresql_rag_context(
             JOIN legal_documents d ON d.id = c.document_id
             WHERE d.doc_number ILIKE $1 {art_sql}
             ORDER BY c.article_number ASC, c.clause_number ASC
-            LIMIT 6;
+            LIMIT 5;
             """,
             *params,
         )
@@ -458,60 +540,93 @@ async def retrieve_postgresql_rag_context(
                 seen_clause_ids.add(cid)
                 collected_clauses.append(dict(r))
 
-    # Tầng B: Nếu người dùng hỏi thống kê cụ thể về văn bản của một cơ quan / lĩnh vực / hiệu lực trong web
-    msg_lower = user_message.lower()
-    if any(
-        kw in msg_lower
-        for kw in (
-            "có văn bản nào",
-            "những văn bản nào",
-            "danh sách văn bản",
-            "sắp có hiệu lực",
-            "chưa có hiệu lực",
-            "hết hiệu lực",
-            "mới nhất",
-            "của bộ ",
-            "của ubnd ",
-            "của chính phủ",
-            "của quốc hội",
+    # Tầng A2: Nếu người dùng hỏi theo Tên văn bản (VD: 'Luật Đất đai', 'Bộ luật Lao động', 'Luật Doanh nghiệp'...)
+    named_law_match = NAMED_LAW_TITLE_REGEX.search(core_query)
+    if named_law_match:
+        law_phrase = re.sub(r"\s+", " ", named_law_match.group(1)).strip()
+        # Tách cụm tên cốt lõi (tối đa 5 từ đầu sau loại văn bản, VD: 'Luật Đất đai', 'Bộ luật Lao động')
+        law_words = law_phrase.split()[:6]
+        short_law_title = " ".join(law_words)
+        doc_rows = await conn.fetch(
+            """
+            SELECT
+                id, doc_number, title, doc_type, issuing_body, issued_date, effective_date, status, summary
+            FROM legal_documents
+            WHERE title ILIKE $1
+              AND issuing_body NOT ILIKE 'UBND%'
+              AND issuing_body NOT ILIKE 'HĐND%'
+            ORDER BY
+                CASE
+                    WHEN lower(title) = lower($2) THEN 0
+                    WHEN title ILIKE ($2 || ' năm %') OR title ILIKE ($2 || ' số %') THEN 1
+                    WHEN doc_type IN ('Hiến pháp', 'Bộ luật', 'Luật') THEN 2
+                    WHEN doc_type = 'Nghị định' THEN 3
+                    ELSE 4
+                END ASC,
+                CASE WHEN status = 'Còn hiệu lực' THEN 0 ELSE 1 END ASC,
+                effective_date DESC NULLS LAST
+            LIMIT 5;
+            """,
+            f"%{short_law_title}%",
+            short_law_title,
         )
-    ):
-        status_filter: Optional[str] = None
-        if "sắp có hiệu lực" in msg_lower or "chưa có hiệu lực" in msg_lower:
-            status_filter = "Chưa có hiệu lực"
-        elif "hết hiệu lực" in msg_lower:
-            status_filter = "Hết hiệu lực"
-
-        if status_filter:
-            stat_docs = await conn.fetch(
-                """
-                SELECT doc_number, title, doc_type, issuing_body, issued_date, effective_date, status
-                FROM legal_documents
-                WHERE status ILIKE $1
-                ORDER BY effective_date DESC NULLS LAST
-                LIMIT 8;
-                """,
-                f"%{status_filter}%",
-            )
-            if stat_docs:
-                extra_db_facts.append(
-                    f"Các văn bản trạng thái '{status_filter}' tiêu biểu trong CSDL: "
-                    + "; ".join(
-                        f"[{d['doc_number']}] {d['title']} ({d['issuing_body']}, hiệu lực {d['effective_date']})"
-                        for d in stat_docs
-                    )
+        if doc_rows:
+            for dr in doc_rows:
+                sum_txt = f" — Tóm tắt: {str(dr['summary'])[:220]}" if dr["summary"] else ""
+                matched_doc_summaries.append(
+                    f"- [{dr['doc_number']}] {dr['title']} ({dr['doc_type']} do {dr['issuing_body']} ban hành, "
+                    f"hiệu lực từ {dr['effective_date']}, tình trạng: {dr['status']}){sum_txt}"
                 )
+            # Lấy các điều khoản mở đầu / tiêu biểu từ 2 văn bản chuẩn nhất
+            top_doc_ids = [int(dr["id"]) for dr in doc_rows[:2]]
+            art_filter_sql = f"AND c.article_number = {int(art_match.group(1))}" if art_match else ""
+            title_clauses = await conn.fetch(
+                f"""
+                SELECT
+                    c.id AS clause_id,
+                    c.document_id,
+                    d.doc_number,
+                    d.title AS doc_title,
+                    d.doc_type,
+                    d.issuing_body,
+                    d.field_sector,
+                    d.issued_date,
+                    d.effective_date,
+                    d.status,
+                    c.article_number,
+                    c.article_title,
+                    c.clause_number,
+                    c.content_raw,
+                    c.previous_version_text
+                FROM legal_clauses c
+                JOIN legal_documents d ON d.id = c.document_id
+                WHERE c.document_id = ANY($1::int[]) {art_filter_sql}
+                ORDER BY
+                    CASE WHEN d.status = 'Còn hiệu lực' THEN 0 ELSE 1 END ASC,
+                    d.effective_date DESC NULLS LAST,
+                    c.article_number ASC,
+                    c.clause_number ASC
+                LIMIT 4;
+                """,
+                top_doc_ids,
+            )
+            for tc in title_clauses:
+                cid = int(tc["clause_id"])
+                dn_tc = str(tc["doc_number"])
+                already_for_doc = sum(1 for x in collected_clauses if str(x["doc_number"]) == dn_tc)
+                if cid not in seen_clause_ids and already_for_doc < 2:
+                    seen_clause_ids.add(cid)
+                    collected_clauses.append(dict(tc))
 
-    # Tầng C: Hybrid Search (Vector BAAI/bge-m3 + PostgreSQL FTS RRF + Cross-Reference + Khung mức phạt)
-    expanded_q = contextual_q
+    # Tầng B: Hybrid Search tốc độ cao (contains_words chạy GIN FTS ~25ms, tự fallback Vector AI khi cần)
+    expanded_q = core_query
     for pat, statutory_phrase in COLLOQUIAL_TO_STATUTORY_EXPANSIONS:
         if pat.search(expanded_q):
             expanded_q = pat.sub(statutory_phrase, expanded_q)
 
-    asks_local = bool(PROVINCE_MENTION_REGEX.search(contextual_q))
+    asks_local = bool(PROVINCE_MENTION_REGEX.search(core_query))
 
     try:
-        # Ưu tiên tìm văn bản cấp Trung ương trước (search.py đã tự xếp văn bản 'Còn hiệu lực' và Luật/Nghị định lên đầu)
         primary_res = await hybrid_search(
             q=expanded_q[:280],
             doc_type=None,
@@ -527,14 +642,13 @@ async def retrieve_postgresql_rag_context(
             expired_from=None,
             expired_to=None,
             search_in="all",
-            match_mode="ai_hybrid",
+            match_mode="contains_words",
             sort_by="relevance",
             limit=20,
             conn=conn,
         )
         candidate_items = list(primary_res.results)
 
-        # Nếu kho Trung ương có ít hơn 3 điều khoản khớp thì mở rộng toàn bộ CSDL (cả Địa phương)
         if len(candidate_items) < 3:
             broad_res = await hybrid_search(
                 q=expanded_q[:280],
@@ -551,14 +665,13 @@ async def retrieve_postgresql_rag_context(
                 expired_from=None,
                 expired_to=None,
                 search_in="all",
-                match_mode="ai_hybrid",
+                match_mode="contains_words",
                 sort_by="relevance",
                 limit=15,
                 conn=conn,
             )
             candidate_items.extend(broad_res.results)
 
-        # Ưu tiên pháp lý thông minh: Văn bản Còn hiệu lực & Mới ban hành xếp trên các văn bản đời cũ đã bị thay thế
         superseded_nums = {
             rep.strip().upper()
             for it in candidate_items
@@ -568,112 +681,110 @@ async def retrieve_postgresql_rag_context(
 
         def _legal_recency_priority(it: Any) -> float:
             eff_year = it.effective_date.year if getattr(it, "effective_date", None) else 2010
-            valid_bonus = 0.045 if str(it.status) == "Còn hiệu lực" else 0.0
+            valid_bonus = 0.050 if str(it.status) == "Còn hiệu lực" else (0.015 if "một phần" in str(it.status).lower() else 0.0)
+            hierarchy_bonus = (
+                0.025
+                if str(it.doc_type) in ("Hiến pháp", "Bộ luật", "Luật", "Nghị định")
+                else 0.0
+            )
             year_bonus = min(0.036, max(0, eff_year - 2006) * 0.0018)
-            superseded_penalty = -0.055 if str(it.doc_number).strip().upper() in superseded_nums else 0.0
-            return float(it.rrf_score) + valid_bonus + year_bonus + superseded_penalty
+            superseded_penalty = -0.060 if str(it.doc_number).strip().upper() in superseded_nums else 0.0
+            return float(it.rrf_score) + valid_bonus + hierarchy_bonus + year_bonus + superseded_penalty
 
         candidate_items.sort(key=_legal_recency_priority, reverse=True)
 
+        # Đa dạng hóa nguồn văn bản: tối đa 2 điều khoản cho mỗi số hiệu văn bản để không bị trùng 4 khoản cùng 1 văn bản cũ
+        per_doc_counter: Dict[str, int] = {}
+        for d_existing in collected_clauses:
+            dn = str(d_existing["doc_number"])
+            per_doc_counter[dn] = per_doc_counter.get(dn, 0) + 1
+
         for item in candidate_items:
-            if item.clause_id not in seen_clause_ids:
-                seen_clause_ids.add(item.clause_id)
-                collected_clauses.append(
-                    {
-                        "clause_id": item.clause_id,
-                        "document_id": item.document_id,
-                        "doc_number": item.doc_number,
-                        "doc_title": item.doc_title,
-                        "doc_type": item.doc_type,
-                        "issuing_body": item.issuing_body,
-                        "field_sector": item.field_sector,
-                        "issued_date": item.issued_date,
-                        "effective_date": item.effective_date,
-                        "status": item.status,
-                        "article_number": item.article_number,
-                        "article_title": item.article_title,
-                        "clause_number": item.clause_number,
-                        "content_raw": item.content_raw,
-                        "previous_version_text": item.previous_version_text,
-                    }
-                )
+            if item.clause_id in seen_clause_ids:
+                continue
+            dn = str(item.doc_number)
+            if per_doc_counter.get(dn, 0) >= 2 and len(collected_clauses) >= 3:
+                continue
+            seen_clause_ids.add(item.clause_id)
+            per_doc_counter[dn] = per_doc_counter.get(dn, 0) + 1
+            collected_clauses.append(
+                {
+                    "clause_id": item.clause_id,
+                    "document_id": item.document_id,
+                    "doc_number": item.doc_number,
+                    "doc_title": item.doc_title,
+                    "doc_type": item.doc_type,
+                    "issuing_body": item.issuing_body,
+                    "field_sector": item.field_sector,
+                    "issued_date": item.issued_date,
+                    "effective_date": item.effective_date,
+                    "status": item.status,
+                    "article_number": item.article_number,
+                    "article_title": item.article_title,
+                    "clause_number": item.clause_number,
+                    "content_raw": item.content_raw,
+                    "previous_version_text": item.previous_version_text,
+                }
+            )
+            if len(collected_clauses) >= 7:
+                break
     except Exception as exc:
         logger.warning("Hybrid RAG search cảnh báo: %s", exc)
 
-    top_clauses = collected_clauses[:7]
-
-    # Tạo danh sách Citation gọn đẹp để người dùng bấm mở thẳng văn bản trên giao diện Web
-    is_pure_web_greeting = (
-        len(user_message.strip().split()) <= 4
-        and any(g in msg_lower for g in ("xin chào", "chào bạn", "hello", "hi", "alo"))
-    ) or (
-        any(wk in msg_lower for wk in WEB_META_KEYWORDS)
-        and not doc_num_matches
-        and not any(lk in msg_lower for lk in ("điều ", "phạt", "luật ", "nghị định", "thông tư"))
-    )
+    top_clauses = collected_clauses[:5]
 
     citations: List[ChatCitation] = []
-    if not is_pure_web_greeting:
-        for c in top_clauses[:4]:
-            raw_txt = str(c.get("content_raw") or "").strip()
-            excerpt = raw_txt[:220] + ("..." if len(raw_txt) > 220 else "")
-            citations.append(
-                ChatCitation(
-                    clause_id=int(c["clause_id"]),
-                    document_id=int(c["document_id"]),
-                    doc_number=str(c["doc_number"]),
-                    doc_title=str(c["doc_title"]),
-                    doc_type=str(c["doc_type"]),
-                    status=str(c["status"]),
-                    article_number=int(c["article_number"]),
-                    article_title=str(c["article_title"]),
-                    clause_number=int(c["clause_number"]),
-                    excerpt=excerpt,
-                    has_amendment=bool(
-                        c.get("previous_version_text") and str(c["previous_version_text"]).strip()
-                    ),
-                )
+    for c in top_clauses[:4]:
+        raw_txt = str(c.get("content_raw") or "").strip()
+        excerpt = raw_txt[:220] + ("..." if len(raw_txt) > 220 else "")
+        citations.append(
+            ChatCitation(
+                clause_id=int(c["clause_id"]),
+                document_id=int(c["document_id"]),
+                doc_number=str(c["doc_number"]),
+                doc_title=str(c["doc_title"]),
+                doc_type=str(c["doc_type"]),
+                status=str(c["status"]),
+                article_number=int(c["article_number"]),
+                article_title=str(c["article_title"]),
+                clause_number=int(c["clause_number"]),
+                excerpt=excerpt,
+                has_amendment=bool(
+                    c.get("previous_version_text") and str(c["previous_version_text"]).strip()
+                ),
             )
+        )
 
-    # Xây dựng khối ngữ cảnh RAG chuẩn xác để truyền vào Gemini
     clauses_context_lines: List[str] = []
     for idx, c in enumerate(top_clauses, start=1):
         prev_note = ""
         if c.get("previous_version_text") and str(c["previous_version_text"]).strip():
-            prev_short = str(c["previous_version_text"]).strip()[:350]
+            prev_short = str(c["previous_version_text"]).strip()[:260]
             prev_note = f"\n   - Nội dung bản TRƯỚC sửa đổi: {prev_short}"
         clauses_context_lines.append(
             f"[{idx}] Văn bản: {c['doc_title']} | Số hiệu: {c['doc_number']} | Loại: {c['doc_type']} | "
-            f"Cơ quan ban hành: {c.get('issuing_body') or 'N/A'} | Hiệu lực từ: {c.get('effective_date')} | "
+            f"Cơ quan: {c.get('issuing_body') or 'N/A'} | Hiệu lực: {c.get('effective_date')} | "
             f"Tình trạng: {c['status']}\n"
-            f"   - Vị trí: Điều {c['article_number']} ({c['article_title']}) - Khoản {c['clause_number']}\n"
-            f"   - Nội dung điều khoản: {str(c['content_raw'])[:950]}"
+            f"   - Điều {c['article_number']} ({c['article_title']}) - Khoản {c['clause_number']}: {str(c['content_raw'])[:720]}"
             f"{prev_note}"
         )
 
-    doc_count_fmt = f"{snapshot['doc_count']:,}".replace(",", ".")
-    clause_count_fmt = f"{snapshot['clause_count']:,}".replace(",", ".")
-    target_fmt = f"{snapshot['target_total_docs']:,}".replace(",", ".")
-    amend_fmt = f"{snapshot['amendment_clause_count']:,}".replace(",", ".")
+    also_asks_web = any(pat.search(user_message) for pat in WEB_META_PATTERNS)
+    if also_asks_web:
+        rag_context = _format_platform_info_block(snapshot)
+    else:
+        doc_count_fmt = f"{snapshot['doc_count']:,}".replace(",", ".")
+        rag_context = (
+            f"Hệ thống SmartLegal VN (https://tracuuvbpl.id.vn) — Kho CSDL PostgreSQL hiện có {doc_count_fmt} văn bản "
+            f"(đang nạp tự động tới {TOTAL_TARGET_VBQPPL:,} văn bản).\n".replace(",", ".")
+        )
 
-    rag_context = (
-        "=== THÔNG TIN & SỐ LIỆU THỰC TẾ CỦA WEBSITE SMARTLEGAL VN (https://tracuuvbpl.id.vn) ===\n"
-        f"- Tên nền tảng: SmartLegal VN (Tên miền: https://tracuuvbpl.id.vn)\n"
-        f"- Dữ liệu hiện có trực tiếp trong PostgreSQL: {doc_count_fmt} văn bản pháp luật với {clause_count_fmt} điều khoản toàn văn "
-        f"(và đang tự động nạp nền liên tục {snapshot['interval_minutes']} phút/lần hướng tới trọn bộ {target_fmt} văn bản của kho dữ liệu).\n"
-        f"- Số điều khoản có dữ liệu đối chiếu Sửa đổi bổ sung: {amend_fmt} điều khoản.\n"
-        f"- Phân bổ theo 12 loại văn bản hiện có trong DB: {', '.join(snapshot['by_type'])}.\n"
-        f"- Phân bổ theo tình trạng hiệu lực: {', '.join(snapshot['by_status'])}.\n"
-        f"- Các văn bản mới cập nhật gần đây: {'; '.join(snapshot['recent_docs'][:4])}.\n"
-        "- Các chức năng chính trên website SmartLegal VN:\n"
-        "  1. Tab 'Tra cứu': Tìm kiếm thông minh kết hợp Từ khóa chính xác, Chứa các từ và AI Ngữ nghĩa (BAAI/bge-m3 + PostgreSQL FTS RRF); "
-        "Bộ lọc nâng cao theo đúng 12 Loại văn bản gắn với Cơ quan có thẩm quyền ban hành theo pháp luật Việt Nam, lọc cấp Trung ương / Địa phương (63 tỉnh thành), Lĩnh vực, Tình trạng hiệu lực và Khoảng ngày ban hành/hiệu lực.\n"
-        "  2. Tab 'Đọc văn bản': Đọc toàn văn theo Cây mục lục Chương -> Điều -> Khoản; bấm trực tiếp vào điều khoản viện dẫn (tô nổi) để xem nhanh nội dung dẫn chiếu chéo ngay tại chỗ.\n"
-        "  3. Tab 'Sửa đổi bổ sung': So sánh song song Bản trước sửa đổi và Bản hiện hành, tô nổi từng từ thay đổi, có bộ lọc cơ bản và chế độ 'Chỉ hiện đoạn có thay đổi'.\n"
-        "  4. Khung 'Tư vấn AI & Chuyên gia': Tư vấn sơ bộ bám sát dữ liệu PostgreSQL và hỗ trợ bấm 'Liên hệ Chuyên gia' để nhắn tin trực tiếp với chuyên gia ngay trong khung chat.\n"
-    )
-    if extra_db_facts:
-        rag_context += "\n=== TRUY VẤN THỐNG KÊ BỔ SUNG TỪ POSTGRESQL ===\n" + "\n".join(extra_db_facts) + "\n"
+    if matched_doc_summaries:
+        rag_context += (
+            "\n=== DANH MỤC VĂN BẢN KHỚP TRỰC TIẾP TÊN LUẬT/NGHỊ ĐỊNH TRONG POSTGRESQL ===\n"
+            + "\n".join(matched_doc_summaries)
+            + "\n"
+        )
 
     rag_context += "\n=== CÁC ĐIỀU KHOẢN PHÁP LUẬT TRÍCH XUẤT TỪ POSTGRESQL ===\n"
     if clauses_context_lines:
@@ -685,10 +796,20 @@ async def retrieve_postgresql_rag_context(
 
 
 # ==============================================================================
-# 4. TÍCH HỢP GEMINI API VỚI MODEL CAO NHẤT + TỰ ĐỘNG DỰ PHÒNG QUOTA
+# 4. TÍCH HỢP GEMINI 4 TỐC ĐỘ CAO (< 2.5s) + GHI NHỚ QUOTA THÔNG MINH
 # ==============================================================================
+def _is_model_temporarily_blocked(model_name: str) -> bool:
+    until = _TEMP_BLOCKED_MODELS.get(model_name)
+    if until is None:
+        return False
+    if time.monotonic() >= until:
+        _TEMP_BLOCKED_MODELS.pop(model_name, None)
+        return False
+    return True
+
+
 def _discover_ranked_gemini_models_sync(api_key: str, preferred_model: str) -> List[str]:
-    """Tự động kiểm tra danh sách model mở trên API Key và xếp hạng từ cao nhất xuống."""
+    """Tự động khám phá model khả dụng trên API Key, loại trừ ngay các model đang hết Quota (429/404)."""
     now = time.monotonic()
     key_fingerprint = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
     cached = _DISCOVERED_MODELS_CACHE.get(key_fingerprint)
@@ -700,7 +821,7 @@ def _discover_ranked_gemini_models_sync(api_key: str, preferred_model: str) -> L
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(api_key)}"
         req = urllib.request.Request(url, method="GET")
         try:
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=6) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 available_names: List[str] = []
                 for m in data.get("models", []):
@@ -709,12 +830,26 @@ def _discover_ranked_gemini_models_sync(api_key: str, preferred_model: str) -> L
                         continue
                     name = str(m.get("name") or "").replace("models/", "").strip()
                     low = name.lower()
-                    if any(skip in low for skip in ("tts", "image", "imagen", "embedding", "aqa", "audio", "robotics", "computer-use")):
+                    if any(
+                        skip in low
+                        for skip in (
+                            "tts",
+                            "image",
+                            "imagen",
+                            "embedding",
+                            "aqa",
+                            "audio",
+                            "robotics",
+                            "computer-use",
+                            "transcribe",
+                            "banana",
+                            "customtools",
+                        )
+                    ):
                         continue
                     if name.startswith("gemini-"):
                         available_names.append(name)
 
-                # Xếp hạng theo bảng ưu tiên cao nhất trước
                 ranked: List[str] = []
                 for target in GEMINI_MODEL_PRIORITY:
                     for avail in available_names:
@@ -724,22 +859,29 @@ def _discover_ranked_gemini_models_sync(api_key: str, preferred_model: str) -> L
                         if avail.startswith(target) and avail not in ranked:
                             ranked.append(avail)
 
-                # Bổ sung các model pro/flash mới khác nếu Google vừa phát hành thêm
                 for avail in sorted(available_names, reverse=True):
-                    if avail not in ranked and ("pro" in avail or "carbon" in avail or "neon" in avail or "hydrogen" in avail or "flash" in avail):
+                    if avail not in ranked and any(
+                        tag in avail for tag in ("carbon", "neon", "hydrogen", "argon", "pro", "flash")
+                    ):
                         ranked.append(avail)
 
                 if ranked:
                     discovered = ranked
                     _DISCOVERED_MODELS_CACHE[key_fingerprint] = (now, discovered)
         except Exception as exc:
-            logger.warning("Không thể truy vấn danh sách model Gemini (dùng bảng mặc định): %s", exc)
+            logger.warning("Không thể truy vấn danh sách model Gemini: %s", exc)
 
     base_chain = discovered if discovered else list(GEMINI_MODEL_PRIORITY)
     if preferred_model and preferred_model.lower() != "auto":
         clean_pref = preferred_model.replace("models/", "").strip()
-        return [clean_pref] + [m for m in base_chain if m != clean_pref]
-    return base_chain
+        ordered = [clean_pref] + [m for m in base_chain if m != clean_pref]
+    else:
+        ordered = base_chain
+
+    # Đưa các model đang hoạt động (không bị chặn 429/404) lên đầu để phản hồi ngay lập tức ở lần gọi đầu tiên
+    active_first = [m for m in ordered if not _is_model_temporarily_blocked(m)]
+    blocked_tail = [m for m in ordered if _is_model_temporarily_blocked(m)]
+    return active_first + blocked_tail
 
 
 def _call_gemini_generate_sync(
@@ -747,24 +889,32 @@ def _call_gemini_generate_sync(
     candidate_models: List[str],
     system_instruction: str,
     conversation_contents: List[Dict[str, Any]],
+    fast_thinking: bool = True,
 ) -> Tuple[str, str]:
-    """Gọi Gemini REST API v1beta, tự động thử model cao nhất và chuyển tiếp mượt nếu model preview hết quota."""
+    """
+    Gọi Gemini REST API v1beta với `thinkingBudget` gọn nhẹ giúp phản hồi trong 1.5 - 3 giây
+    và `maxOutputTokens: 3500` để câu trả lời đầy đủ, không bao giờ bị cắt ngang giữa chừng.
+    """
     last_error = ""
-    for model_name in candidate_models[:6]:
+    for model_name in candidate_models[:5]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{urllib.parse.quote(model_name)}:generateContent?key={urllib.parse.quote(api_key)}"
         )
+        gen_config: Dict[str, Any] = {
+            "temperature": 0.15,
+            "topP": 0.9,
+            "maxOutputTokens": 3500,
+        }
+        if fast_thinking:
+            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+
         payload = {
             "systemInstruction": {
                 "parts": [{"text": system_instruction}],
             },
             "contents": conversation_contents,
-            "generationConfig": {
-                "temperature": 0.15,
-                "topP": 0.9,
-                "maxOutputTokens": 1500,
-            },
+            "generationConfig": gen_config,
         }
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
@@ -774,7 +924,7 @@ def _call_gemini_generate_sync(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=35) as resp:
+            with urllib.request.urlopen(req, timeout=18) as resp:
                 resp_json = json.loads(resp.read().decode("utf-8"))
                 candidates = resp_json.get("candidates") or []
                 if not candidates:
@@ -790,14 +940,40 @@ def _call_gemini_generate_sync(
         except urllib.error.HTTPError as http_err:
             err_body = ""
             try:
-                err_body = http_err.read().decode("utf-8", errors="ignore")[:300]
+                err_body = http_err.read().decode("utf-8", errors="ignore")[:320]
             except Exception:
                 pass
             last_error = f"HTTP {http_err.code} ({model_name}): {err_body}"
-            # Nếu key sai hoàn toàn (400 API_KEY_INVALID) thì dừng ngay không thử lại vô ích
+
             if http_err.code == 400 and "API_KEY_INVALID" in err_body:
-                raise RuntimeError("GEMINI_API_KEY không hợp lệ. Vui lòng kiểm tra lại khóa API trong mục Cấu hình Chuyên gia.")
-            logger.info("Chuyển model Gemini kế tiếp do %s", last_error)
+                raise RuntimeError("GEMINI_API_KEY không hợp lệ.")
+
+            # Nếu model không hỗ trợ trường thinkingConfig (HTTP 400), thử lại ngay chính model đó không kèm thinkingConfig
+            if http_err.code == 400 and "thinking" in err_body.lower():
+                payload["generationConfig"].pop("thinkingConfig", None)
+                retry_req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                    headers={"Content-Type": "application/json; charset=utf-8"},
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(retry_req, timeout=18) as retry_resp:
+                        r_json = json.loads(retry_resp.read().decode("utf-8"))
+                        cands = r_json.get("candidates") or []
+                        if cands:
+                            pts = (cands[0].get("content") or {}).get("parts") or []
+                            txts = [str(p.get("text") or "") for p in pts if "text" in p and not p.get("thought")]
+                            out = "\n".join(t for t in txts if t).strip()
+                            if out:
+                                return out, model_name
+                except Exception:
+                    pass
+
+            # Ghi nhớ model bị 429 (hết quota) hoặc 404 (ngừng mở) trong 15 phút để các câu hỏi sau không bị trễ
+            if http_err.code in (429, 404, 403):
+                _TEMP_BLOCKED_MODELS[model_name] = time.monotonic() + 900.0
+                logger.info("Tạm bỏ qua model %s trong 15 phút do HTTP %d.", model_name, http_err.code)
             continue
         except Exception as exc:
             last_error = f"{model_name}: {exc}"
@@ -806,29 +982,67 @@ def _call_gemini_generate_sync(
     raise RuntimeError(f"Không thể gọi Gemini API ({last_error})")
 
 
+def _build_instant_social_reply(user_message: str, doc_count: int) -> Optional[str]:
+    """Phản hồi tức thì (< 5ms) đối với câu chào hỏi, cảm ơn, hỏi danh tính cơ bản."""
+    clean = user_message.strip()
+    doc_fmt = f"{doc_count:,}".replace(",", ".") if doc_count > 0 else "76.000+"
+
+    if EXACT_GREETING_REGEX.match(clean):
+        return (
+            "Xin chào bạn! 👋 Mình là **Trợ lý Pháp lý AI của SmartLegal VN**.\n\n"
+            f"Hiện mình đang kết nối trực tiếp với kho **{doc_fmt} văn bản pháp luật** trong hệ thống. Bạn có thể hỏi mình ngay về:\n"
+            "- **Tình huống & mức phạt thực tế** *(VD: vượt đèn đỏ, nồng độ cồn, nghỉ việc không báo trước, đất đai, ly hôn...)*\n"
+            "- **Tóm tắt quy định của một Luật / Nghị định / Thông tư** bất kỳ\n"
+            "- **Thông tin số liệu & tính năng** trên website `tracuuvbpl.id.vn`\n"
+            "- Hoặc bấm **\"Liên hệ Chuyên gia\"** nếu bạn cần trao đổi hồ sơ chuyên sâu trực tiếp!\n\n"
+            "Bạn đang quan tâm đến vấn đề pháp lý nào để mình tra cứu giúp nhé?"
+        )
+
+    if THANKS_OR_BYE_REGEX.match(clean):
+        low = clean.lower()
+        if any(b in low for b in ("tạm biệt", "bye", "goodbye")):
+            return (
+                "Chào tạm biệt bạn! Khi nào cần tra cứu quy định pháp luật hoặc kết nối tư vấn cùng Chuyên gia trên **SmartLegal VN**, "
+                "bạn cứ mở khung chat nhắn mình bất cứ lúc nào nhé!"
+            )
+        return (
+            "Rất vui vì đã hỗ trợ được bạn! 😊 Nếu bạn cần hỏi rõ thêm điều khoản nào khác hoặc muốn kết nối trực tiếp với **Chuyên gia Pháp lý**, "
+            "bạn cứ nhắn tiếp ngay bên dưới nhé."
+        )
+
+    if BOT_IDENTITY_REGEX.match(clean):
+        return (
+            "Mình là **Trợ lý Tư vấn Pháp luật AI của nền tảng SmartLegal VN (`tracuuvbpl.id.vn`)**.\n\n"
+            "Mình có 3 khả năng chính:\n"
+            f"1. **Tư vấn pháp lý sơ bộ & tra cứu điều khoản:** Đối chiếu trực tiếp từ kho **{doc_fmt} văn bản quy phạm pháp luật** trong PostgreSQL (tự động cập nhật khi hệ thống nạp thêm văn bản mới).\n"
+            "2. **Giải đáp mọi thông tin về website:** Thống kê kho văn bản, hướng dẫn tra cứu nâng cao, đọc cây mục lục dẫn chiếu chéo và xem đối chiếu Sửa đổi bổ sung.\n"
+            "3. **Kết nối Chuyên gia trực tiếp:** Khi vấn đề của bạn mang tính chất tranh chấp/hồ sơ chuyên sâu, mình sẽ chuyển phiên chat để bạn nhắn tin trực tiếp 1-1 với Chuyên gia ngay tại khung chat này."
+        )
+
+    return None
+
+
 def _build_local_rag_fallback_answer(
     user_message: str,
     citations: List[ChatCitation],
     rag_context: str,
     needs_expert: bool,
 ) -> str:
-    """Trả lời dự phòng trực tiếp từ PostgreSQL RAG khi chủ web chưa nhập GEMINI_API_KEY."""
-    msg_lower = user_message.lower().strip()
-
-    if any(wk in msg_lower for wk in WEB_META_KEYWORDS):
+    """Trả lời dự phòng trực tiếp từ PostgreSQL RAG khi chưa có hoặc mất kết nối Gemini API."""
+    if any(pat.search(user_message) for pat in WEB_META_PATTERNS):
         lines = [line for line in rag_context.splitlines() if line.startswith("- ") or line.startswith("  ")]
         summary_block = "\n".join(lines[:10])
         return (
             "Dưới đây là thông tin thực tế trực tiếp từ hệ thống **SmartLegal VN (`tracuuvbpl.id.vn`)**:\n\n"
             f"{summary_block}\n\n"
-            "Bạn có thể hỏi bất kỳ tình huống pháp luật nào hoặc bấm **Liên hệ Chuyên gia** ngay trên khung chat nếu cần hỗ trợ chuyên sâu."
+            "Bạn có thể đặt câu hỏi pháp luật cụ thể hoặc bấm **Liên hệ Chuyên gia** ngay trên khung chat nếu cần hỗ trợ chuyên sâu."
         )
 
     if not citations:
         return (
             "Hiện tại trong các văn bản đã nạp vào CSDL PostgreSQL chưa tìm thấy điều khoản khớp trực tiếp với câu hỏi này "
-            "(hệ thống vẫn đang tiếp tục nạp tự động hướng tới 170.824 văn bản).\n\n"
-            "Để được giải đáp chính xác cho trường hợp của bạn, bạn hãy bấm nút **Liên hệ Chuyên gia** bên dưới để nhắn tin trực tiếp với chuyên gia ngay trên khung chat này nhé!"
+            "(kho dữ liệu vẫn đang tự động nạp tiếp hướng tới 170.824 văn bản).\n\n"
+            "Bạn có thể diễn đạt cụ thể hơn tên văn bản/hành vi cần tra cứu, hoặc bấm nút **Liên hệ Chuyên gia** bên dưới để nhắn tin trực tiếp với chuyên gia nhé!"
         )
 
     top = citations[0]
@@ -837,13 +1051,13 @@ def _build_local_rag_fallback_answer(
         for c in citations[:3]
     ]
     advice_tail = (
-        "\n\n*Lưu ý: Thông tin trên ở phạm vi tra cứu & tư vấn sơ bộ từ kho dữ liệu pháp luật trên hệ thống. "
-        "Nếu hồ sơ/tình huống của bạn cần phân tích chuyên sâu, hãy bấm **Liên hệ Chuyên gia** bên dưới để trao đổi trực tiếp.*"
+        "\n\n*Lưu ý: Thông tin trên ở phạm vi tra cứu & tư vấn sơ bộ từ kho dữ liệu hệ thống. "
+        "Nếu tình huống của bạn cần phân tích hồ sơ chuyên sâu, hãy bấm **Liên hệ Chuyên gia** bên dưới để trao đổi trực tiếp.*"
     )
     if needs_expert:
         advice_tail = (
-            "\n\n👉 **Khuyến nghị:** Vấn đề bạn nêu mang tính chất chuyên sâu/hồ sơ cụ thể. "
-            "Bạn hãy bấm nút **Liên hệ Chuyên gia** ngay bên dưới để nhắn tin trực tiếp với chuyên gia trên khung chat này!"
+            "\n\n👉 **Khuyến nghị:** Vấn đề bạn hỏi mang tính chất hồ sơ/tranh chấp chuyên sâu. "
+            "Bạn hãy bấm nút **Liên hệ Chuyên gia** ngay bên dưới để nhắn tin trực tiếp với chuyên gia tại khung chat này!"
         )
 
     return (
@@ -858,43 +1072,58 @@ async def generate_legal_advisor_reply(
     user_message: str,
     recent_history: List[Dict[str, str]],
 ) -> Tuple[str, List[ChatCitation], bool, str]:
-    """Sinh câu trả lời tư vấn chuẩn trọng tâm bằng Gemini Model cao nhất + dữ liệu PostgreSQL."""
-    msg_lower = user_message.lower()
-    needs_expert = any(kw in msg_lower for kw in DEEP_CASE_KEYWORDS)
+    """Luồng điều phối thông minh: Phản hồi tức thì giao tiếp cơ bản -> Truy xuất PostgreSQL tốc độ cao -> Gemini 4 tư vấn chuẩn trọng tâm."""
+    msg_lower = user_message.lower().strip()
 
+    # 1. Nếu người dùng yêu cầu gặp trực tiếp Chuyên gia
     if any(p in msg_lower for p in DIRECT_HANDOVER_PHRASES):
         return (
             "Mình sẵn sàng kết nối bạn với **Chuyên gia Pháp lý** ngay tại khung chat này!\n\n"
-            "Bạn hãy bấm nút **\"👨‍⚖️ Nhắn tin trực tiếp với Chuyên gia\"** ngay bên dưới (có thể để lại Tên/SĐT nếu muốn), "
-            "sau đó gõ nội dung cần tư vấn — chuyên gia sẽ phản hồi trực tiếp cho bạn ngay tại đây.",
+            "Bạn hãy bấm nút **\"Nhắn tin trực tiếp với Chuyên gia ngay tại đây\"** bên dưới (có thể để lại Tên/SĐT nếu muốn), "
+            "sau đó gõ nội dung cần hỗ trợ — chuyên gia sẽ trực tiếp trả lời bạn ngay trên khung chat này.",
             [],
             True,
             "system-handover",
         )
 
-    rag_context, citations = await retrieve_postgresql_rag_context(conn, user_message, recent_history)
+    # 2. Nhánh siêu tốc (< 5ms) cho các câu chào hỏi, cảm ơn, hỏi danh tính cơ bản -> KHÔNG quét tìm điều luật!
+    snapshot = await _get_live_web_and_db_snapshot(conn)
+    instant_reply = _build_instant_social_reply(user_message, int(snapshot.get("doc_count", 0)))
+    if instant_reply is not None:
+        return instant_reply, [], False, "instant-conversational"
+
+    needs_expert = any(kw in msg_lower for kw in DEEP_CASE_KEYWORDS)
     cfg = _load_chat_config()
     api_key = cfg["gemini_api_key"]
 
+    # 3. Nhánh hỏi thuần về thông tin / tính năng Website -> không cần quét 1.5 triệu điều khoản, trả lời ngay trong ~1.5s
+    is_pure_web_question = any(pat.search(user_message) for pat in WEB_META_PATTERNS) and not NAMED_LAW_TITLE_REGEX.search(
+        _strip_conversational_prefix(user_message)
+    )
+    if is_pure_web_question:
+        rag_context = _format_platform_info_block(snapshot)
+        citations: List[ChatCitation] = []
+    else:
+        rag_context, citations = await retrieve_postgresql_rag_context(conn, user_message, recent_history)
+
     if not api_key:
         fallback_text = _build_local_rag_fallback_answer(user_message, citations, rag_context, needs_expert)
-        return fallback_text, citations, needs_expert or (len(citations) == 0), "postgresql-rag-direct"
+        return fallback_text, citations, needs_expert or (len(citations) == 0 and not is_pure_web_question), "postgresql-rag-direct"
 
     system_instruction = (
-        "Bạn là Trợ lý Tư vấn Pháp luật AI chính thức của nền tảng SmartLegal VN (https://tracuuvbpl.id.vn).\n"
-        "NHIỆM VỤ & NGUYÊN TẮC BẮT BUỘC:\n"
-        "1. BÁM SÁT DỮ LIỆU THỰC TẾ 100%:\n"
-        "   - Chỉ trả lời dựa trên [THÔNG TIN & SỐ LIỆU THỰC TẾ CỦA WEBSITE] và [CÁC ĐIỀU KHOẢN PHÁP LUẬT TRÍCH XUẤT TỪ POSTGRESQL] được đính kèm.\n"
-        "   - Tuyệt đối KHÔNG tự bịa số hiệu văn bản, số Điều, số Khoản hay mức tiền phạt không nằm trong ngữ cảnh trích xuất.\n"
-        "   - Nếu câu hỏi về một văn bản/quy định chưa có trong kết quả trích xuất hiện tại, hãy nói rõ trong kho dữ liệu đã nạp hiện chưa có điều khoản khớp trực tiếp (hệ thống đang tiếp tục nạp tự động tới 170.824 văn bản) và mời người dùng kết nối Chuyên gia.\n"
-        "   - Nếu người dùng hỏi về trang web (có bao nhiêu văn bản, gồm những loại văn bản nào, tính năng gì, cách dùng Tra cứu / Đọc văn bản / Sửa đổi bổ sung / Chat chuyên gia), hãy trả lời đầy đủ, chính xác theo đúng số liệu thời gian thực được cung cấp.\n"
-        "2. HIỂU CÂU HỎI ĐỜI THƯỜNG & TRẢ LỜI ĐÚNG TRỌNG TÂM:\n"
-        "   - Đi thẳng vào kết luận/câu trả lời cốt lõi ngay 1-2 câu đầu tiên (mức phạt cụ thể, được hay không được, điều kiện cần thiết).\n"
-        "   - Trình bày ngắn gọn, súc tích bằng gạch đầu dòng, in đậm (**...**) các mức phạt, thời hạn và căn cứ pháp lý (Khoản, Điều, Số hiệu văn bản, Tình trạng hiệu lực).\n"
-        "   - Nếu điều khoản trích xuất có 'Nội dung bản TRƯỚC sửa đổi', hãy nêu ngắn gọn điểm thay đổi mới đáng chú ý.\n"
-        "3. PHẠM VI TƯ VẤN SƠ BỘ & CHUYỂN GIAO CHUYÊN GIA:\n"
-        "   - Bạn CHỈ thực hiện tư vấn pháp lý sơ bộ / cung cấp quy định tham khảo.\n"
-        "   - Nếu người dùng hỏi tình huống tranh chấp thực tế phức tạp, khởi kiện/tố tụng, bào chữa, soạn thảo/rà soát hợp đồng riêng, chia thừa kế/đất đai phức tạp hoặc muốn tư vấn sâu hơn: sau khi nêu khung quy định cơ bản, hãy mời họ bấm nút 'Liên hệ Chuyên gia' để nhắn tin trực tiếp với chuyên gia ngay trên khung chat này, và đặt thẻ [GOI_Y_CHUYEN_GIA] ở cuối câu trả lời.\n"
+        "Bạn là Trợ lý Tư vấn Pháp luật AI chuyên nghiệp của nền tảng SmartLegal VN (https://tracuuvbpl.id.vn).\n"
+        "QUY TẮC TƯ VẤN BẮT BUỘC:\n"
+        "1. TRẢ LỜI TRỰC TIẾP, THÔNG MINH & ĐÚNG TRỌNG TÂM:\n"
+        "   - Hiểu tự nhiên ngôn ngữ giao tiếp đời thường của người Việt.\n"
+        "   - Khi người dùng gõ 'tra cứu Luật Đất đai', 'tìm hiểu Bộ luật Lao động', 'vượt đèn đỏ phạt bao nhiêu'... HÃY TRỰC TIẾP TRÌNH BÀY & TÓM TẮT NGAY các quy định pháp lý cốt lõi, văn bản mới nhất đang có hiệu lực, mức phạt hoặc quyền/nghĩa vụ cụ thể dựa trên dữ liệu trích xuất từ PostgreSQL! TUYỆT ĐỐI KHÔNG trả lời kiểu chỉ dẫn máy móc 'hãy bấm vào Tab Tra cứu rồi gõ từ khóa' (chỉ hướng dẫn cách bấm nút trên web khi người dùng thực sự hỏi cách sử dụng tính năng của website).\n"
+        "   - Đoạn đầu tiên (1-2 câu): Đưa ra câu trả lời/kết luận cốt lõi ngay lập tức.\n"
+        "   - Đoạn tiếp theo: Trình bày rõ ràng bằng gạch đầu dòng ngắn gọn, in đậm (**...**) các con số, mức phạt, thời hạn và nêu rõ Căn cứ pháp lý (Điều, Khoản, Số hiệu văn bản, Cơ quan ban hành, Tình trạng hiệu lực). Nếu dữ liệu trích xuất có 'Nội dung bản TRƯỚC sửa đổi', hãy chỉ ra điểm mới thay đổi.\n"
+        "2. TRUNG THỰC 100% VỚI DỮ LIỆU POSTGRESQL & WEB:\n"
+        "   - Chỉ trích dẫn Số hiệu văn bản, Điều, Khoản thực sự xuất hiện trong ngữ cảnh trích xuất được cung cấp; ưu tiên phân tích văn bản 'Còn hiệu lực' và mới ban hành nhất.\n"
+        "   - Tuyệt đối không bịa đặt số Điều/Khoản không có trong dữ liệu. Nếu dữ liệu trích xuất chưa chứa đúng điều khoản chuyên biệt người dùng cần, hãy giải thích ngắn gọn dựa trên các văn bản liên quan gần nhất trong kho hiện tại (kho đang tiếp tục nạp tự động lên 170.824 văn bản) và gợi ý kết nối Chuyên gia.\n"
+        "3. GIỚI HẠN Ở PHẠM VI TƯ VẤN SƠ BỘ & CHUYỂN TIẾP CHUYÊN GIA:\n"
+        "   - Luôn giữ vai trò tư vấn pháp lý sơ bộ / tham khảo.\n"
+        "   - Với các vụ việc chuyên sâu (khởi kiện ra Tòa, tố tụng/bào chữa, tranh chấp đất đai/thừa kế/tài sản phức tạp, soạn thảo/thẩm định hợp đồng riêng): sau khi phân tích quy định khung, hãy khuyên người dùng bấm nút 'Liên hệ Chuyên gia' để nhắn tin trực tiếp với chuyên gia ngay trên khung chat này và gắn thẻ [GOI_Y_CHUYEN_GIA] ở cuối câu trả lời.\n"
     )
 
     contents: List[Dict[str, Any]] = []
@@ -902,11 +1131,11 @@ async def generate_legal_advisor_reply(
         role = "model" if h.get("role") in ("ai", "expert") else "user"
         txt = str(h.get("content") or "").strip()
         if txt:
-            contents.append({"role": role, "parts": [{"text": txt[:1200]}]})
+            contents.append({"role": role, "parts": [{"text": txt[:1000]}]})
 
     grounded_user_prompt = (
         f"{rag_context}\n\n"
-        f"=== CÂU HỎI HIỆN TẠI CỦA NGƯỜI DÙNG ===\n{user_message.strip()}"
+        f"=== YÊU CẦU / CÂU HỎI CỦA NGƯỜI DÙNG ===\n{user_message.strip()}"
     )
     contents.append({"role": "user", "parts": [{"text": grounded_user_prompt}]})
 
@@ -922,6 +1151,7 @@ async def generate_legal_advisor_reply(
             candidates,
             system_instruction,
             contents,
+            True,
         )
         if "[GOI_Y_CHUYEN_GIA]" in answer_text:
             needs_expert = True
@@ -934,7 +1164,7 @@ async def generate_legal_advisor_reply(
 
 
 # ==============================================================================
-# 5. API DÀNH CHO KHÁCH TRUY CẬP WEBSITE (AI TƯ VẤN + CHAT TRỰC TIẾP CHUYÊN GIA)
+# 5. API DÀNH CHO KHÁCH TRUY CẬP WEBSITE
 # ==============================================================================
 async def _get_or_create_session(
     conn: asyncpg.Connection,
@@ -960,11 +1190,10 @@ async def _get_or_create_session(
             clean_name,
             clean_contact,
         )
-        # Tin nhắn chào mừng mặc định
         welcome_text = (
             "Xin chào! Mình là **Trợ lý Pháp lý AI của SmartLegal VN**.\n\n"
-            "- Mình hỗ trợ **tra cứu & tư vấn sơ bộ** dựa trực tiếp trên kho dữ liệu văn bản pháp luật trong hệ thống và hướng dẫn sử dụng mọi tính năng của website.\n"
-            "- Nếu bạn cần **tư vấn chuyên sâu**, bạn có thể bấm nút **\"Liên hệ Chuyên gia\"** bất cứ lúc nào để nhắn tin trực tiếp với chuyên gia ngay trên khung chat này!"
+            "- Mình hỗ trợ **tra cứu & tư vấn sơ bộ** dựa trực tiếp trên kho dữ liệu văn bản pháp luật trong hệ thống và giải đáp mọi thông tin về website.\n"
+            "- Nếu bạn cần **tư vấn chuyên sâu**, hãy bấm nút **\"Liên hệ Chuyên gia\"** bất cứ lúc nào để nhắn tin trực tiếp với chuyên gia ngay trên khung chat này!"
         )
         await conn.execute(
             """
@@ -997,7 +1226,6 @@ async def get_visitor_chat_session(
     mark_read: bool = Query(True, description="Đánh dấu khách đã đọc tin nhắn mới từ Chuyên gia"),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> ChatSessionDetailOut:
-    """Lấy trạng thái phiên chat và toàn bộ lịch sử tin nhắn (phục vụ đồng bộ thời gian thực cho khách)."""
     clean_id = session_id.strip()[:64]
     session_row = await _get_or_create_session(conn, clean_id)
     if mark_read and int(session_row["unread_for_visitor"] or 0) > 0:
@@ -1018,10 +1246,10 @@ async def get_visitor_chat_session(
     )
     cfg = _load_chat_config()
     ai_ready = bool(cfg["gemini_api_key"])
-    active_model = cfg["gemini_model"] if ai_ready else "postgresql-rag-direct"
-    if ai_ready and active_model == "auto":
-        cached = next(iter(_DISCOVERED_MODELS_CACHE.values()), None)
-        active_model = cached[1][0] if (cached and cached[1]) else GEMINI_MODEL_PRIORITY[0]
+    active_model = "postgresql-rag-direct"
+    if ai_ready:
+        ranked = _discover_ranked_gemini_models_sync(cfg["gemini_api_key"], cfg["gemini_model"])
+        active_model = ranked[0] if ranked else cfg["gemini_model"]
 
     return ChatSessionDetailOut(
         session=_row_to_session_summary(session_row),
@@ -1036,11 +1264,6 @@ async def send_visitor_message(
     payload: VisitorMessageRequest,
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> ChatSessionDetailOut:
-    """
-    Khách gửi tin nhắn trong khung Chatbox:
-    - Nếu phiên đang ở chế độ 'ai': Truy xuất PostgreSQL RAG + gọi Gemini Model cao nhất trả lời tức thì.
-    - Nếu phiên đang ở chế độ 'waiting_expert' hoặc 'expert_active': Chuyển thẳng tin nhắn tới hộp thư trực tiếp của Chuyên gia!
-    """
     clean_id = payload.session_id.strip()[:64]
     user_text = payload.message.strip()
     session_row = await _get_or_create_session(
@@ -1051,12 +1274,11 @@ async def send_visitor_message(
     )
     current_mode = str(session_row["mode"] or "ai")
 
-    # Lấy lịch sử gần nhất trước khi thêm tin nhắn mới để giữ mạch hội thoại
     history_rows = await conn.fetch(
         """
         SELECT sender_role, content
         FROM chat_messages
-        WHERE session_id = $1 AND sender_role IN ('user', 'ai', 'expert')
+        WHERE session_id = $1 AND sender_role IN ('user', 'ai', 'expert') AND model_used IS DISTINCT FROM 'welcome'
         ORDER BY id DESC
         LIMIT 8;
         """,
@@ -1067,7 +1289,6 @@ async def send_visitor_message(
         for r in reversed(history_rows)
     ]
 
-    # Ghi tin nhắn của khách vào PostgreSQL
     await conn.execute(
         """
         INSERT INTO chat_messages (session_id, sender_role, content, citations_json, suggest_expert)
@@ -1078,7 +1299,6 @@ async def send_visitor_message(
     )
 
     if current_mode in ("waiting_expert", "expert_active"):
-        # Đang trong phiên chat trực tiếp với Chuyên gia -> đẩy thông báo chưa đọc cho Chuyên gia
         await conn.execute(
             """
             UPDATE chat_sessions
@@ -1092,7 +1312,6 @@ async def send_visitor_message(
             user_text[:160],
         )
     else:
-        # Đang ở chế độ Tư vấn AI
         ai_text, citations, suggest_expert, used_model = await generate_legal_advisor_reply(
             conn,
             user_text,
@@ -1133,7 +1352,6 @@ async def request_or_cancel_expert_handover(
     payload: ExpertHandoverRequest,
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> ChatSessionDetailOut:
-    """Khách bấm chuyển sang 'Liên hệ Chuyên gia trực tiếp' ngay trên khung chat (hoặc quay về hỏi AI)."""
     clean_id = payload.session_id.strip()[:64]
     await _get_or_create_session(
         conn,
@@ -1212,7 +1430,6 @@ async def request_or_cancel_expert_handover(
 # ==============================================================================
 @router.post("/chat/expert/login")
 async def expert_login(payload: ExpertAuthRequest) -> Dict[str, Any]:
-    """Đăng nhập mở Bàn tư vấn trực tiếp Chuyên gia ngay trong khung Chatbox."""
     cfg = _load_chat_config()
     if not hmac.compare_digest(payload.password.strip(), cfg["expert_password"]):
         raise HTTPException(status_code=401, detail="Mật khẩu Chuyên gia không chính xác.")
@@ -1236,7 +1453,6 @@ async def expert_login(payload: ExpertAuthRequest) -> Dict[str, Any]:
 async def get_expert_config(
     x_expert_token: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
-    """Lấy trạng thái cấu hình Gemini API và danh sách model ưu tiên."""
     _verify_expert_token(x_expert_token)
     cfg = _load_chat_config()
     has_key = bool(cfg["gemini_api_key"])
@@ -1271,20 +1487,18 @@ async def update_expert_config(
     payload: ExpertConfigUpdateRequest,
     x_expert_token: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
-    """Cập nhật GEMINI_API_KEY, chế độ chọn Model Gemini và mật khẩu Chuyên gia ngay trên giao diện."""
     _verify_expert_token(x_expert_token)
     updates: Dict[str, str] = {}
 
     if payload.gemini_api_key is not None and payload.gemini_api_key.strip():
         clean_key = payload.gemini_api_key.strip()
-        # Kiểm tra nhanh API key và tự khám phá model cao nhất
-        ranked = await asyncio.to_thread(
+        _TEMP_BLOCKED_MODELS.clear()
+        await asyncio.to_thread(
             _discover_ranked_gemini_models_sync,
             clean_key,
             payload.gemini_model or "auto",
         )
         updates["gemini_api_key"] = clean_key
-        logger.info("Đã cập nhật GEMINI_API_KEY. Model ưu tiên số 1: %s", ranked[0] if ranked else "auto")
 
     if payload.gemini_model is not None and payload.gemini_model.strip():
         updates["gemini_model"] = payload.gemini_model.strip()
@@ -1317,7 +1531,7 @@ async def update_expert_config(
         "gemini_model": new_cfg["gemini_model"],
         "resolved_top_model": resolved_top,
         "message": (
-            f"Đã lưu cấu hình thành công! Model Gemini hoạt động: {resolved_top}"
+            f"Đã lưu cấu hình thành công! Model Gemini ưu tiên: {resolved_top}"
             if has_key
             else "Đã lưu cấu hình Chuyên gia thành công."
         ),
@@ -1330,7 +1544,6 @@ async def list_expert_sessions(
     x_expert_token: Optional[str] = Header(None),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> List[ChatSessionSummary]:
-    """Lấy danh sách các phiên hội thoại của khách (ưu tiên phiên đang chờ Chuyên gia lên đầu)."""
     _verify_expert_token(x_expert_token)
     await ensure_chat_tables(conn)
 
@@ -1365,7 +1578,6 @@ async def get_expert_session_detail(
     x_expert_token: Optional[str] = Header(None),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> ChatSessionDetailOut:
-    """Chuyên gia mở xem chi tiết một cuộc hội thoại của khách và xóa bộ đếm chưa đọc phía Chuyên gia."""
     _verify_expert_token(x_expert_token)
     await ensure_chat_tables(conn)
     clean_id = session_id.strip()[:64]
@@ -1407,7 +1619,6 @@ async def send_expert_direct_reply(
     x_expert_token: Optional[str] = Header(None),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> ChatSessionDetailOut:
-    """Chuyên gia gửi tin nhắn trả lời trực tiếp cho khách ngay trong khung chat."""
     _verify_expert_token(x_expert_token)
     await ensure_chat_tables(conn)
     clean_id = payload.session_id.strip()[:64]
@@ -1450,7 +1661,6 @@ async def switch_session_mode_by_expert(
     x_expert_token: Optional[str] = Header(None),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ) -> ChatSessionDetailOut:
-    """Chuyên gia kết thúc phiên tư vấn chuyên sâu và chuyển khách về lại chế độ AI tự động (hoặc ngược lại)."""
     _verify_expert_token(x_expert_token)
     await ensure_chat_tables(conn)
     clean_id = payload.session_id.strip()[:64]

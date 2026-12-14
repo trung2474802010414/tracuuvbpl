@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import threading
@@ -35,6 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Khởi động Smart Legal Search & Research Platform API...")
     await db_manager.connect()
     await chat.ensure_chat_tables()
+    asyncio.create_task(chat.warmup_chat_engine())
     # Tải trước mô hình BAAI/bge-m3 ở luồng nền để truy vấn AI đầu tiên không phải chờ nạp trọng số
     threading.Thread(target=lambda: get_embedder()._load_model(), daemon=True).start()
     ingest_scheduler.start()
