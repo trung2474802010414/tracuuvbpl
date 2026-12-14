@@ -19,6 +19,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -109,19 +110,24 @@ WEB_META_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:có\s+những\s+chức\s+năng|có\s+tính\s+năng\s+gì|hướng\s+dẫn\s+sử\s+dụng|cách\s+dùng\s+web|tiến\s+độ\s+nạp)\b", re.IGNORECASE),
 )
 
-# Nhận diện câu chào hỏi, cảm ơn, hỏi danh tính cơ bản -> phản hồi tức thì < 0.05s không cần quét 1.5 triệu điều khoản
-EXACT_GREETING_REGEX = re.compile(
-    r"^[\s,.!?~]*(?:xin\s+chào|chào\s+bạn|chào\s+ad|chào\s+admin|chào\s+ai|chào\s+em|chào\s+anh|chào\s+chị|chào|hello|hi|hey|alo|a\s*lô|good\s+morning|good\s+afternoon|good\s+evening)(?:\s+(?:bạn|ad|ai|smartlegal|trợ\s+lý|nhé|nha|ạ|ơi))*[\s,.!?~]*$",
+# Nhận diện câu chào hỏi, cảm ơn, hỏi danh tính cơ bản (áp dụng trên chuỗi đã bỏ dấu nên bắt chuẩn cả có dấu lẫn không dấu!)
+EXACT_GREETING_UNACCENTED_REGEX = re.compile(
+    r"^[\s,.!?~]*(?:xin\s+chao|chao\s+ban|chao\s+ad|chao\s+admin|chao\s+ai|chao\s+em|chao\s+anh|chao\s+chi|chao|hello|hi|hey|alo|a\s*lo|good\s+morning|good\s+afternoon|good\s+evening)(?:\s+(?:ban|ad|ai|smartlegal|tro\s+ly|nhe|nha|a|oi))*[\s,.!?~]*$",
     re.IGNORECASE,
 )
-THANKS_OR_BYE_REGEX = re.compile(
-    r"^[\s,.!?~]*(?:cảm\s+ơn|cám\s+ơn|thank|thanks|ok\s+cảm\s+ơn|ok\s+bạn|oke\s+bạn|ok|oke|okay|tuyệt\s+vời|hay\s+quá|tạm\s+biệt|bye|goodbye)(?:\s+(?:bạn|nhiều|nhé|nha|ạ|ai|ad))*[\s,.!?~]*$",
+THANKS_OR_BYE_UNACCENTED_REGEX = re.compile(
+    r"^[\s,.!?~]*(?:cam\s+on|thank|thanks|ok\s+cam\s+on|ok\s+ban|oke\s+ban|ok|oke|okay|tuyet\s+voi|hay\s+qua|tam\s+biet|bye|goodbye)(?:\s+(?:ban|nhieu|nhe|nha|a|ai|ad))*[\s,.!?~]*$",
     re.IGNORECASE,
 )
-BOT_IDENTITY_REGEX = re.compile(
-    r"^[\s,.!?~]*(?:bạn\s+là\s+ai|bạn\s+tên\s+(?:là\s+)?gì|ai\s+đây|bạn\s+(?:có\s+thể\s+)?(?:làm|giúp)\s+được\s+gì(?:\s+cho\s+tôi)?|chức\s+năng\s+của\s+bạn\s+là\s+gì|giới\s+thiệu\s+về\s+bạn)[\s,.!?~]*$",
+BOT_IDENTITY_UNACCENTED_REGEX = re.compile(
+    r"^[\s,.!?~]*(?:ban\s+la\s+ai|ban\s+ten\s+(?:la\s+)?gi|ai\s+day|ban\s+(?:co\s+the\s+)?(?:lam|giup)\s+duoc\s+gi(?:\s+cho\s+toi)?|chuc\s+nang\s+cua\s+ban(?:\s+la\s+gi)?|gioi\s+thieu\s+ve\s+ban)[\s,.!?~]*$",
     re.IGNORECASE,
 )
+
+
+def _strip_accents(s: str) -> str:
+    nfd = unicodedata.normalize("NFD", s.replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
 
 # Cắt bỏ các cụm từ mở đầu giao tiếp để lấy đúng lõi pháp lý khi truy xuất CSDL (VD: 'tra cứu luật đất đai' -> 'luật đất đai')
 LEADING_ACTION_PREFIX_REGEX = re.compile(
@@ -465,7 +471,9 @@ def _build_contextual_search_query(current_msg: str, recent_history: List[Dict[s
     prev_user_msgs = [
         _strip_conversational_prefix(h["content"])
         for h in recent_history[-4:]
-        if h.get("role") == "user" and h.get("content") and not EXACT_GREETING_REGEX.match(h["content"])
+        if h.get("role") == "user"
+        and h.get("content")
+        and not EXACT_GREETING_UNACCENTED_REGEX.match(_strip_accents(h["content"]))
     ]
     if not prev_user_msgs:
         return core_msg
@@ -983,11 +991,12 @@ def _call_gemini_generate_sync(
 
 
 def _build_instant_social_reply(user_message: str, doc_count: int) -> Optional[str]:
-    """Phản hồi tức thì (< 5ms) đối với câu chào hỏi, cảm ơn, hỏi danh tính cơ bản."""
+    """Phản hồi tức thì (< 5ms) đối với câu chào hỏi, cảm ơn, hỏi danh tính cơ bản (cả có dấu và không dấu)."""
     clean = user_message.strip()
-    doc_fmt = f"{doc_count:,}".replace(",", ".") if doc_count > 0 else "76.000+"
+    unaccented = _strip_accents(clean).lower()
+    doc_fmt = f"{doc_count:,}".replace(",", ".") if doc_count > 0 else "77.000+"
 
-    if EXACT_GREETING_REGEX.match(clean):
+    if EXACT_GREETING_UNACCENTED_REGEX.match(unaccented):
         return (
             "Xin chào bạn! 👋 Mình là **Trợ lý Pháp lý AI của SmartLegal VN**.\n\n"
             f"Hiện mình đang kết nối trực tiếp với kho **{doc_fmt} văn bản pháp luật** trong hệ thống. Bạn có thể hỏi mình ngay về:\n"
@@ -998,9 +1007,8 @@ def _build_instant_social_reply(user_message: str, doc_count: int) -> Optional[s
             "Bạn đang quan tâm đến vấn đề pháp lý nào để mình tra cứu giúp nhé?"
         )
 
-    if THANKS_OR_BYE_REGEX.match(clean):
-        low = clean.lower()
-        if any(b in low for b in ("tạm biệt", "bye", "goodbye")):
+    if THANKS_OR_BYE_UNACCENTED_REGEX.match(unaccented):
+        if any(b in unaccented for b in ("tam biet", "bye", "goodbye")):
             return (
                 "Chào tạm biệt bạn! Khi nào cần tra cứu quy định pháp luật hoặc kết nối tư vấn cùng Chuyên gia trên **SmartLegal VN**, "
                 "bạn cứ mở khung chat nhắn mình bất cứ lúc nào nhé!"
@@ -1010,7 +1018,7 @@ def _build_instant_social_reply(user_message: str, doc_count: int) -> Optional[s
             "bạn cứ nhắn tiếp ngay bên dưới nhé."
         )
 
-    if BOT_IDENTITY_REGEX.match(clean):
+    if BOT_IDENTITY_UNACCENTED_REGEX.match(unaccented):
         return (
             "Mình là **Trợ lý Tư vấn Pháp luật AI của nền tảng SmartLegal VN (`tracuuvbpl.id.vn`)**.\n\n"
             "Mình có 3 khả năng chính:\n"
