@@ -256,6 +256,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       window.localStorage.getItem("smart_legal_lawyer_name") ||
       "Luật sư Tư vấn"
   );
+  const [lawyerNameSaved, setLawyerNameSaved] = useState<boolean>(false);
   const [expertSending, setExpertSending] = useState<boolean>(false);
 
   // Rename customer inline states
@@ -279,6 +280,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   const expertEndRef = useRef<HTMLDivElement | null>(null);
   const lastVisitorMsgCountRef = useRef<number>(0);
   const lastExpertMsgCountRef = useRef<number>(0);
+  const loadedLawyerForSessionRef = useRef<string | null>(null);
+  const lawyerInputFocusedRef = useRef<boolean>(false);
 
   const loadVisitorSession = async (markRead: boolean) => {
     try {
@@ -345,8 +348,16 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       if (targetId && isOpen && viewMode === "expert" && expertTab === "inbox") {
         const detail = await fetchExpertSessionDetail(tokenToUse, targetId);
         setSelectedExpertDetail(detail);
-        if (detail.session.assigned_lawyer_name) {
-          setLawyerDisplayName(detail.session.assigned_lawyer_name);
+        // CHỈ nạp tên Luật sư 1 lần duy nhất khi mới chuyển sang phiên hội thoại khác,
+        // TUYỆT ĐỐI không ghi đè khi vòng lặp 2.5s đang chạy để không làm nhảy chữ lúc người dùng đang xoá/gõ tên mới!
+        if (
+          loadedLawyerForSessionRef.current !== targetId &&
+          !lawyerInputFocusedRef.current
+        ) {
+          loadedLawyerForSessionRef.current = targetId;
+          if (detail.session.assigned_lawyer_name) {
+            setLawyerDisplayName(detail.session.assigned_lawyer_name);
+          }
         }
       }
     } catch (err: unknown) {
@@ -391,7 +402,11 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
         setExpertConfig(cfg);
         setModelSelect(cfg.gemini_model || "auto");
         setDefaultLawyerInput(cfg.default_lawyer_name || "Luật sư Tư vấn");
-        if (cfg.default_lawyer_name) {
+        if (
+          cfg.default_lawyer_name &&
+          !lawyerInputFocusedRef.current &&
+          !loadedLawyerForSessionRef.current
+        ) {
           setLawyerDisplayName(cfg.default_lawyer_name);
           window.localStorage.setItem(
             "smart_legal_lawyer_name",
@@ -400,7 +415,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
         }
       })
       .catch(() => {});
-  }, [expertToken, viewMode, expertTab]);
+  }, [expertToken, expertTab]);
 
   const totalExpertWaitingBadge = useMemo(() => {
     return expertSessions.reduce((acc, s) => {
@@ -537,6 +552,33 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
     }
   };
 
+  const handleSaveLawyerDisplayName = async () => {
+    const cleanLawyer = lawyerDisplayName.trim();
+    if (!expertToken || !cleanLawyer) return;
+    window.localStorage.setItem("smart_legal_lawyer_name", cleanLawyer);
+    setDefaultLawyerInput(cleanLawyer);
+    try {
+      if (selectedExpertSessionId) {
+        const updated = await renameExpertSession(expertToken, {
+          session_id: selectedExpertSessionId,
+          assigned_lawyer_name: cleanLawyer,
+        });
+        setSelectedExpertDetail(updated);
+        if (selectedExpertSessionId === sessionId) {
+          setVisitorDetail(updated);
+        }
+      } else {
+        await updateExpertConfig(expertToken, {
+          default_lawyer_name: cleanLawyer,
+        });
+      }
+      setLawyerNameSaved(true);
+      window.setTimeout(() => setLawyerNameSaved(false), 2000);
+    } catch {
+      // ignore transient error
+    }
+  };
+
   const handleStartEditCustomer = () => {
     if (!selectedExpertDetail) return;
     setEditCustomerName(selectedExpertDetail.session.visitor_name || "");
@@ -633,8 +675,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
   ): React.ReactNode => {
     if (msg.sender_role === "system") {
       return (
-        <div key={msg.id} className="flex justify-center my-1.5">
-          <div className="px-3 py-1 rounded-full bg-[#B6DFED]/30 border border-[#75bcd8]/35 text-[11px] sl-text-secondary text-center">
+        <div key={msg.id} className="flex justify-center my-1.5 px-2">
+          <div className="max-w-[92%] px-3 py-1.5 rounded-xl bg-[#B6DFED]/30 border border-[#75bcd8]/35 text-[11px] sl-text-secondary text-center leading-snug break-words">
             {renderInlineSegments(msg.content)}
           </div>
         </div>
@@ -1379,12 +1421,43 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                             <input
                               type="text"
                               value={lawyerDisplayName}
-                              onChange={(e) =>
-                                setLawyerDisplayName(e.target.value)
-                              }
-                              placeholder="VD: Luật sư Thành Trung"
-                              className="flex-1 max-w-[240px] px-2.5 py-1 rounded-lg border sl-input text-xs font-bold outline-none"
+                              onFocus={() => {
+                                lawyerInputFocusedRef.current = true;
+                              }}
+                              onBlur={() => {
+                                lawyerInputFocusedRef.current = false;
+                                void handleSaveLawyerDisplayName();
+                              }}
+                              onChange={(e) => {
+                                setLawyerDisplayName(e.target.value);
+                                setLawyerNameSaved(false);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }}
+                              placeholder="Nhập tên Luật sư..."
+                              className="flex-1 max-w-[230px] px-2.5 py-1 rounded-lg border sl-input text-xs font-bold outline-none"
                             />
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveLawyerDisplayName()}
+                              disabled={!lawyerDisplayName.trim()}
+                              className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#002941] cursor-pointer disabled:opacity-45 shrink-0 flex items-center gap-1"
+                            >
+                              {lawyerNameSaved ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span className="text-emerald-700 dark:text-emerald-300">
+                                    Đã lưu
+                                  </span>
+                                </>
+                              ) : (
+                                <span>Lưu tên</span>
+                              )}
+                            </button>
                           </div>
 
                           <div className="flex items-center gap-2">

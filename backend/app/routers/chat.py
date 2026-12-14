@@ -1623,17 +1623,38 @@ async def rename_session_by_expert(
     if payload.visitor_contact is not None:
         args.append(payload.visitor_contact.strip() or None)
         updates.append(f"visitor_contact = ${len(args)}")
+    old_row = await conn.fetchrow(
+        "SELECT assigned_lawyer_name FROM chat_sessions WHERE session_id = $1;",
+        clean_id,
+    )
+    old_lawyer = (
+        str(old_row["assigned_lawyer_name"]).strip()
+        if old_row and old_row["assigned_lawyer_name"]
+        else _load_chat_config()["default_lawyer_name"]
+    )
+
     if payload.assigned_lawyer_name is not None and payload.assigned_lawyer_name.strip():
         clean_lawyer = payload.assigned_lawyer_name.strip()
         args.append(clean_lawyer)
         updates.append(f"assigned_lawyer_name = ${len(args)}")
         _save_chat_config({"default_lawyer_name": clean_lawyer})
-        # Cập nhật luôn tên Luật sư cho các tin nhắn trước đó trong phiên này nếu chưa gắn tên riêng
+        # Cập nhật luôn tên Luật sư cho các tin nhắn Luật sư & dòng thông báo hệ thống trong phiên này
         await conn.execute(
             "UPDATE chat_messages SET sender_name = $2 WHERE session_id = $1 AND sender_role = 'expert';",
             clean_id,
             clean_lawyer,
         )
+        if old_lawyer and old_lawyer != clean_lawyer:
+            await conn.execute(
+                """
+                UPDATE chat_messages
+                SET content = replace(content, $2, $3)
+                WHERE session_id = $1 AND sender_role = 'system';
+                """,
+                clean_id,
+                old_lawyer,
+                clean_lawyer,
+            )
 
     if updates:
         await conn.execute(
