@@ -234,13 +234,13 @@ export const App: React.FC = () => {
       <header className="sticky top-0 z-40 sl-header shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col md:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#002941] text-[#B6DFED] flex items-center justify-center shadow-xs font-bold border border-[#B6DFED]/35">
+            <div className="w-9 h-9 rounded-xl bg-[#075985] text-[#bae6fd] flex items-center justify-center shadow-xs font-bold border border-[#bae6fd]/35">
               <Scale className="w-5 h-5" />
             </div>
             <div>
               <span className="font-extrabold text-base tracking-tight sl-text-primary">
                 SmartLegal{" "}
-                <span className="px-1.5 py-0.5 rounded-md bg-[#002941] text-[#B6DFED] text-xs font-extrabold">
+                <span className="px-1.5 py-0.5 rounded-md bg-[#075985] text-[#bae6fd] text-xs font-extrabold">
                   VN
                 </span>
               </span>
@@ -257,7 +257,7 @@ export const App: React.FC = () => {
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTab === "search"
                   ? "sl-btn-primary shadow-xs"
-                  : "sl-text-secondary hover:bg-[#B6DFED]/35"
+                  : "sl-text-secondary hover:bg-[#bae6fd]/45"
               }`}
             >
               <Search className="w-3.5 h-3.5" />
@@ -270,7 +270,7 @@ export const App: React.FC = () => {
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTab === "reader"
                   ? "sl-btn-primary shadow-xs"
-                  : "sl-text-secondary hover:bg-[#B6DFED]/35"
+                  : "sl-text-secondary hover:bg-[#bae6fd]/45"
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -283,7 +283,7 @@ export const App: React.FC = () => {
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTab === "amendments"
                   ? "sl-btn-primary shadow-xs"
-                  : "sl-text-secondary hover:bg-[#B6DFED]/35"
+                  : "sl-text-secondary hover:bg-[#bae6fd]/45"
               }`}
             >
               <FileDiff className="w-3.5 h-3.5" />
@@ -296,7 +296,7 @@ export const App: React.FC = () => {
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 chatOpen
                   ? "sl-btn-primary shadow-xs"
-                  : "sl-text-secondary hover:bg-[#B6DFED]/35"
+                  : "sl-text-secondary hover:bg-[#bae6fd]/45"
               }`}
               title="Mở khung Tư vấn Pháp luật AI & Nhắn tin trực tiếp với Chuyên gia"
             >
@@ -329,23 +329,23 @@ export const App: React.FC = () => {
               onClick={() =>
                 setTheme((prev) => (prev === "light" ? "dark" : "light"))
               }
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold sl-elevated border hover:border-[#002941] transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold sl-elevated border hover:border-[#0ea5e9] transition cursor-pointer"
               title={
                 theme === "light"
-                  ? "Chuyển sang giao diện Nền Tối (#002941)"
-                  : "Chuyển sang giao diện Nền Sáng (#B6DFED)"
+                  ? "Chuyển sang giao diện Nền Tối (#082f49)"
+                  : "Chuyển sang giao diện Nền Sáng (#e0f2fe)"
               }
             >
               {theme === "light" ? (
                 <>
-                  <Moon className="w-3.5 h-3.5 text-[#002941]" />
+                  <Moon className="w-3.5 h-3.5 text-[#075985]" />
                   <span className="hidden sm:inline sl-text-primary">
                     Nền tối
                   </span>
                 </>
               ) : (
                 <>
-                  <Sun className="w-3.5 h-3.5 text-[#B6DFED]" />
+                  <Sun className="w-3.5 h-3.5 text-[#bae6fd]" />
                   <span className="hidden sm:inline sl-text-primary">
                     Nền sáng
                   </span>
@@ -357,8 +357,8 @@ export const App: React.FC = () => {
       </header>
 
       {toastMessage && (
-        <div className="fixed top-16 right-5 z-50 bg-[#002941] text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-semibold border border-[#B6DFED]/50">
-          <CheckCircle2 className="w-4 h-4 text-[#B6DFED] shrink-0" />
+        <div className="fixed top-16 right-5 z-50 bg-[#075985] text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-semibold border border-[#bae6fd]/50">
+          <CheckCircle2 className="w-4 h-4 text-[#bae6fd] shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -397,11 +397,11 @@ export const App: React.FC = () => {
       </main>
 
       {ingestModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#001827]/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#082f49]/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="sl-surface rounded-2xl shadow-2xl border max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="bg-[#002941] text-white px-6 py-4 flex items-center justify-between border-b border-[#B6DFED]/25">
+            <div className="bg-[#075985] text-white px-6 py-4 flex items-center justify-between border-b border-[#bae6fd]/25">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#B6DFED] text-[#002941] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#bae6fd] text-[#082f49] flex items-center justify-center">
                   <Activity className="w-5 h-5" />
                 </div>
                 <div>
@@ -410,7 +410,7 @@ export const App: React.FC = () => {
                       Theo dõi Tiến độ Nạp Dữ liệu Tự động (
                       {ingestStatus?.interval_minutes ?? 1} phút/lần)
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#B6DFED]/20 text-[#B6DFED] border border-[#B6DFED]/40">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#bae6fd]/20 text-[#bae6fd] border border-[#bae6fd]/40">
                       {ingestStatus?.is_syncing
                         ? "Đang quét & nạp..."
                         : `Tự động ${
@@ -418,7 +418,7 @@ export const App: React.FC = () => {
                           }p/lần: Đang bật`}
                     </span>
                   </div>
-                  <p className="text-xs text-[#B6DFED]/80">
+                  <p className="text-xs text-[#bae6fd]/85">
                     Tự động cập nhật văn bản quy phạm pháp luật từ Cơ sở dữ liệu
                     Quốc gia
                   </p>
@@ -427,7 +427,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIngestModalOpen(false)}
-                className="p-1.5 rounded-lg text-[#B6DFED]/70 hover:text-white hover:bg-[#003b5c] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#bae6fd]/80 hover:text-white hover:bg-[#082f49]/40 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -606,7 +606,7 @@ export const App: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-badge-ice text-xs font-semibold"
                       >
                         <span>{item.doc_type}:</span>
-                        <strong className="px-1.5 py-0.2 rounded bg-[#002941] text-[#B6DFED] text-[11px]">
+                        <strong className="px-1.5 py-0.2 rounded bg-[#075985] text-[#bae6fd] text-[11px]">
                           {item.count}
                         </strong>
                       </span>
@@ -619,7 +619,7 @@ export const App: React.FC = () => {
                 <h4 className="text-xs font-bold uppercase tracking-wider sl-text-muted mb-2">
                   Nhật ký cập nhật dữ liệu:
                 </h4>
-                <div className="bg-[#001827] text-[#B6DFED] font-mono text-xs rounded-xl p-4 max-h-48 overflow-y-auto space-y-1.5 border border-[#B6DFED]/25">
+                <div className="bg-[#082f49] text-[#bae6fd] font-mono text-xs rounded-xl p-4 max-h-48 overflow-y-auto space-y-1.5 border border-[#bae6fd]/25">
                   {ingestStatus && ingestStatus.recent_logs.length > 0 ? (
                     ingestStatus.recent_logs.map((logLine, idx) => (
                       <div key={idx} className="leading-relaxed">
@@ -627,7 +627,7 @@ export const App: React.FC = () => {
                       </div>
                     ))
                   ) : (
-                    <div className="text-[#B6DFED]/50">
+                    <div className="text-[#bae6fd]/50">
                       Chưa có nhật ký mới trong phiên làm việc này.
                     </div>
                   )}

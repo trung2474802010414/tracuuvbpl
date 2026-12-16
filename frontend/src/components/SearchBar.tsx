@@ -754,7 +754,7 @@ function highlightKeywordsInPlainText(
     exactTest.test(seg) ? (
       <mark
         key={i}
-        className="bg-amber-300/45 text-[#002941] dark:text-amber-200 px-1.5 py-0.5 rounded font-bold border border-amber-500/50"
+        className="bg-amber-300/45 text-[#082f49] dark:text-amber-200 px-1.5 py-0.5 rounded font-bold border border-amber-500/50"
       >
         {seg}
       </mark>
@@ -779,7 +779,7 @@ function highlightKeywordsInHtml(htmlContent: string, rawQuery: string): string 
       if (chunk.startsWith("<")) return chunk;
       return chunk.replace(
         wordRegex,
-        '<mark class="bg-amber-300/45 text-[#002941] dark:text-amber-200 px-1 py-0.5 rounded font-bold border border-amber-500/50">$1</mark>'
+        '<mark class="bg-amber-300/45 text-[#082f49] dark:text-amber-200 px-1 py-0.5 rounded font-bold border border-amber-500/50">$1</mark>'
       );
     })
     .join("");
@@ -2148,7 +2148,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             {/* Thanh nhập liệu + Nút Bộ lọc nâng cao */}
             <div className="relative">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div className="flex-1 flex items-center sl-surface rounded-2xl p-1.5 border-2 sl-border-strong focus-within:border-[#002941] dark:focus-within:border-[#B6DFED] transition">
+                <div className="flex-1 flex items-center sl-surface rounded-2xl p-1.5 border-2 sl-border-strong focus-within:border-[#0ea5e9] dark:focus-within:border-[#bae6fd] transition">
                   <Search className="w-5 h-5 sl-text-secondary ml-3 shrink-0" />
                   <input
                     type="text"
@@ -2204,13 +2204,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   className={`inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer shrink-0 ${
                     showAdvancedSearch || activeFiltersCount > 0
                       ? "sl-btn-primary shadow-xs"
-                      : "sl-surface sl-text-primary sl-border-strong hover:border-[#002941]"
+                      : "sl-surface sl-text-primary sl-border-strong hover:border-[#0ea5e9]"
                   }`}
                 >
                   <SlidersHorizontal className="w-4 h-4" />
                   <span>Bộ lọc nâng cao</span>
                   {activeFiltersCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#B6DFED] text-[#002941] text-[11px] font-extrabold leading-none">
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#bae6fd] text-[#082f49] text-[11px] font-extrabold leading-none">
                       {activeFiltersCount}
                     </span>
                   )}
@@ -2231,7 +2231,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         Gợi ý theo đề tài
                       </span>
                       {topicPredictionData.topicSector && (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#002941] text-[#B6DFED] text-xs font-bold">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#075985] text-[#bae6fd] text-xs font-bold">
                           {topicPredictionData.topicSector}
                         </span>
                       )}
@@ -2265,7 +2265,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                             setShowPredictions(false);
                             void executeSearch(phrase);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-badge-ice hover:bg-[#002941] hover:text-[#B6DFED] text-xs font-bold transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-badge-ice hover:bg-[#075985] hover:text-[#bae6fd] text-xs font-bold transition cursor-pointer"
                         >
                           <Search className="w-3 h-3" />
                           <span>{phrase}</span>
@@ -2285,10 +2285,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                             setShowPredictions(false);
                             onOpenInReader(d.id, 1, 1);
                           }}
-                          className="w-full px-3.5 py-2 sl-elevated hover:bg-[#B6DFED]/35 flex items-center justify-between gap-3 text-left transition cursor-pointer"
+                          className="w-full px-3.5 py-2 sl-elevated hover:bg-[#bae6fd]/45 flex items-center justify-between gap-3 text-left transition cursor-pointer"
                         >
                           <div className="min-w-0 flex-1 flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-[#002941] text-[#B6DFED] text-[11px] font-bold shrink-0">
+                            <span className="px-2 py-0.5 rounded bg-[#075985] text-[#bae6fd] text-[11px] font-bold shrink-0">
                               {d.doc_number}
                             </span>
                             <span className="text-xs font-bold sl-text-primary truncate">
@@ -2325,7 +2325,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
                       searchIn === opt.id
                         ? "sl-btn-primary"
-                        : "sl-text-secondary hover:bg-[#B6DFED]/35"
+                        : "sl-text-secondary hover:bg-[#bae6fd]/45"
                     }`}
                   >
                     {opt.label}
@@ -2349,19 +2349,19 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 >
                   <option
                     value="contains_words"
-                    className="bg-white text-[#002941] dark:bg-[#002941] dark:text-white"
+                    className="bg-white text-[#082f49] dark:bg-[#082f49] dark:text-white"
                   >
                     Có chứa từ khóa
                   </option>
                   <option
                     value="exact_phrase"
-                    className="bg-white text-[#002941] dark:bg-[#002941] dark:text-white"
+                    className="bg-white text-[#082f49] dark:bg-[#082f49] dark:text-white"
                   >
                     Chính xác cụm từ
                   </option>
                   <option
                     value="ai_hybrid"
-                    className="bg-white text-[#002941] dark:bg-[#002941] dark:text-white"
+                    className="bg-white text-[#082f49] dark:bg-[#082f49] dark:text-white"
                   >
                     Phân tích tình huống AI
                   </option>
@@ -2415,8 +2415,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                               }}
                               className={`px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer ${
                                 active
-                                  ? "bg-[#002941] text-[#B6DFED] border-[#002941]"
-                                  : "sl-elevated sl-text-secondary sl-border hover:border-[#002941]"
+                                  ? "bg-[#075985] text-[#bae6fd] border-[#075985]"
+                                  : "sl-elevated sl-text-secondary sl-border hover:border-[#0ea5e9]"
                               }`}
                             >
                               {quickType}
@@ -2432,7 +2432,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       <label className="text-[11px] font-extrabold uppercase tracking-wider sl-text-secondary">
                         2. Cơ quan ban hành
                       </label>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#002941] text-[#B6DFED]">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#075985] text-[#bae6fd]">
                         {lockedIssuingBody
                           ? "Cố định"
                           : availableIssuingBodies.length}
@@ -2588,8 +2588,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                           onClick={() => setActiveDateTab(tab.id)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                             activeDateTab === tab.id
-                              ? "bg-[#002941] text-[#B6DFED]"
-                              : "sl-text-secondary hover:bg-[#B6DFED]/35"
+                              ? "bg-[#075985] text-[#bae6fd]"
+                              : "sl-text-secondary hover:bg-[#bae6fd]/45"
                           }`}
                         >
                           <Calendar className="w-3.5 h-3.5" />
@@ -2624,8 +2624,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                             }}
                             className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
                               isYr
-                                ? "bg-[#002941] text-[#B6DFED] border-[#002941]"
-                                : "sl-surface sl-text-secondary sl-border hover:border-[#002941]"
+                                ? "bg-[#075985] text-[#bae6fd] border-[#075985]"
+                                : "sl-surface sl-text-secondary sl-border hover:border-[#0ea5e9]"
                             }`}
                           >
                             {yr}
@@ -2772,7 +2772,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     <button
                       type="button"
                       onClick={handleClearFilters}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-surface border sl-border-strong sl-text-primary hover:border-[#002941] text-xs font-bold transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-surface border sl-border-strong sl-text-primary hover:border-[#0ea5e9] text-xs font-bold transition cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Đặt lại lọc</span>
@@ -2806,7 +2806,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   setShowPredictions(false);
                   void executeSearch(kw);
                 }}
-                className="px-2.5 py-1 rounded-xl text-xs font-bold sl-surface hover:bg-[#002941] sl-text-primary hover:text-[#B6DFED] border transition cursor-pointer"
+                className="px-2.5 py-1 rounded-xl text-xs font-bold sl-surface hover:bg-[#075985] sl-text-primary hover:text-[#bae6fd] border transition cursor-pointer"
               >
                 {kw}
               </button>
@@ -2829,7 +2829,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 {(selectedDocTypes.length > 0 ||
                   selectedIssuingBodies.length > 0 ||
                   selectedStatuses.length > 0) && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#002941] text-[#B6DFED]">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#075985] text-[#bae6fd]">
                     {selectedDocTypes.length +
                       selectedIssuingBodies.length +
                       selectedStatuses.length}
@@ -2894,7 +2894,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                                 setSelectedDocTypes
                               )
                             }
-                            className="w-3.5 h-3.5 rounded accent-[#002941]"
+                            className="w-3.5 h-3.5 rounded accent-[#0ea5e9]"
                           />
                           <span>{dt}</span>
                         </label>
@@ -2970,7 +2970,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                                   setSelectedIssuingBodies
                                 );
                               }}
-                              className="w-3.5 h-3.5 rounded accent-[#002941]"
+                              className="w-3.5 h-3.5 rounded accent-[#0ea5e9]"
                             />
                             <span className="truncate" title={body}>
                               {body}
@@ -3022,7 +3022,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                             setSelectedStatuses
                           )
                         }
-                        className="w-3.5 h-3.5 rounded accent-[#002941]"
+                        className="w-3.5 h-3.5 rounded accent-[#0ea5e9]"
                       />
                       <span>{st}</span>
                     </label>
@@ -3068,8 +3068,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                       active
-                        ? "bg-[#002941] text-[#B6DFED] shadow-xs"
-                        : "sl-elevated sl-text-secondary hover:bg-[#B6DFED]/35"
+                        ? "bg-[#075985] text-[#bae6fd] shadow-xs"
+                        : "sl-elevated sl-text-secondary hover:bg-[#bae6fd]/45"
                     }`}
                   >
                     {st.label}
@@ -3102,7 +3102,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 }}
                 className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
                   viewMode === "documents"
-                    ? "bg-[#002941] text-[#B6DFED]"
+                    ? "bg-[#075985] text-[#bae6fd]"
                     : "sl-text-muted"
                 }`}
               >
@@ -3116,7 +3116,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 }}
                 className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
                   viewMode === "clauses"
-                    ? "bg-[#002941] text-[#B6DFED]"
+                    ? "bg-[#075985] text-[#bae6fd]"
                     : "sl-text-muted"
                 }`}
               >
@@ -3208,7 +3208,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             return (
               <div
                 key={doc.document_id}
-                className={`sl-surface rounded-2xl border hover:border-[#002941] dark:hover:border-[#B6DFED] border-l-4 ${getStatusAccentBorder(
+                className={`sl-surface rounded-2xl border hover:border-[#0ea5e9] dark:hover:border-[#bae6fd] border-l-4 ${getStatusAccentBorder(
                   doc.status,
                   doc.effective_date
                 )} transition p-5`}
@@ -3221,7 +3221,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                           Mới
                         </span>
                       )}
-                      <span className="px-2.5 py-0.5 rounded-lg bg-[#002941] text-[#B6DFED] font-bold text-xs">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-[#075985] text-[#bae6fd] font-bold text-xs">
                         {doc.doc_number}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-lg sl-badge-ice font-bold text-xs">
@@ -3349,7 +3349,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleOpenPdfModal(doc)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-elevated border text-xs font-semibold sl-text-primary hover:border-[#002941] transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-elevated border text-xs font-semibold sl-text-primary hover:border-[#0ea5e9] transition cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5 sl-text-secondary" />
                         <span>PDF</span>
@@ -3358,7 +3358,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       <button
                         type="button"
                         onClick={() => setLuocDoDoc(doc)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-elevated border text-xs font-semibold sl-text-primary hover:border-[#002941] transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-elevated border text-xs font-semibold sl-text-primary hover:border-[#0ea5e9] transition cursor-pointer"
                       >
                         <Network className="w-3.5 h-3.5 sl-text-secondary" />
                         <span>Lược đồ</span>
@@ -3367,7 +3367,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleDownloadDocumentFile(doc)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-elevated border text-xs font-semibold sl-text-primary hover:border-[#002941] transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl sl-elevated border text-xs font-semibold sl-text-primary hover:border-[#0ea5e9] transition cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5 sl-text-secondary" />
                         <span>Tải về</span>
@@ -3425,10 +3425,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#002941] text-[#B6DFED] text-xs font-bold">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#075985] text-[#bae6fd] text-xs font-bold">
                       #{(safeCurrentPage - 1) * pageSize + index + 1}
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-lg bg-[#002941] text-[#B6DFED] font-bold text-xs">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-[#075985] text-[#bae6fd] font-bold text-xs">
                       {item.doc_number}
                     </span>
                     <span className="px-2.5 py-0.5 rounded-lg sl-badge-ice font-bold text-xs">
@@ -3530,7 +3530,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 onClick={() => setCurrentPage(item)}
                 className={`min-w-8 h-8 px-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                   item === safeCurrentPage
-                    ? "bg-[#002941] text-[#B6DFED] shadow-xs"
+                    ? "bg-[#075985] text-[#bae6fd] shadow-xs"
                     : "sl-elevated border sl-text-primary"
                 }`}
               >
@@ -3565,16 +3565,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
       {/* MODAL LƯỢC ĐỒ */}
       {luocDoDoc && (
-        <div className="fixed inset-0 z-50 bg-[#001320]/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#082f49]/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="sl-surface border rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="sticky top-0 bg-[#002941] text-white px-6 py-4 border-b border-[#B6DFED]/25 flex items-center justify-between">
+            <div className="sticky top-0 bg-[#075985] text-white px-6 py-4 border-b border-[#bae6fd]/25 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Network className="w-5 h-5 text-[#B6DFED]" />
+                <Network className="w-5 h-5 text-[#bae6fd]" />
                 <div>
                   <h3 className="text-base font-bold text-white">
                     Lược đồ Quan hệ Hiệu lực & Thuộc tính Văn bản
                   </h3>
-                  <p className="text-xs text-[#B6DFED]/80">
+                  <p className="text-xs text-[#bae6fd]/85">
                     Số hiệu: {luocDoDoc.doc_number} • {luocDoDoc.doc_type}
                   </p>
                 </div>
@@ -3582,7 +3582,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <button
                 type="button"
                 onClick={() => setLuocDoDoc(null)}
-                className="p-1.5 rounded-lg hover:bg-[#003b5c] text-[#B6DFED] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-[#082f49]/40 text-[#bae6fd] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3618,12 +3618,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   )}
                 </div>
 
-                <div className="bg-[#002941] text-white border-2 border-[#B6DFED] rounded-xl p-4 space-y-2 flex flex-col justify-center">
-                  <div className="text-xs font-bold uppercase text-[#B6DFED]">
+                <div className="bg-[#075985] text-white border-2 border-[#bae6fd] rounded-xl p-4 space-y-2 flex flex-col justify-center">
+                  <div className="text-xs font-bold uppercase text-[#bae6fd]">
                     2. Văn bản đang xem
                   </div>
                   <div className="text-sm font-bold">{luocDoDoc.doc_title}</div>
-                  <div className="text-xs text-[#B6DFED]">
+                  <div className="text-xs text-[#bae6fd]">
                     Số ký hiệu: <b>{luocDoDoc.doc_number}</b>
                   </div>
                   <div className="text-xs pt-1">
@@ -3664,7 +3664,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               </div>
 
               <div className="sl-elevated border rounded-xl overflow-hidden">
-                <div className="bg-[#002941] text-[#B6DFED] px-4 py-2.5 text-xs font-bold uppercase">
+                <div className="bg-[#075985] text-[#bae6fd] px-4 py-2.5 text-xs font-bold uppercase">
                   Thông tin thuộc tính pháp lý của văn bản
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x sl-border text-xs">
@@ -3743,11 +3743,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
       {/* MODAL BẢN IN PDF */}
       {pdfModalState.open && pdfModalState.doc && (
-        <div className="fixed inset-0 z-50 bg-[#001320]/80 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#082f49]/80 flex items-center justify-center p-4">
           <div className="bg-white text-slate-900 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="bg-[#002941] text-white px-6 py-3.5 flex items-center justify-between">
+            <div className="bg-[#075985] text-white px-6 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <FileText className="w-5 h-5 text-[#B6DFED]" />
+                <FileText className="w-5 h-5 text-[#bae6fd]" />
                 <div className="text-sm font-bold">
                   Bản in Văn bản Pháp luật — {pdfModalState.doc.doc_number}
                 </div>
@@ -3756,7 +3756,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B6DFED] text-[#002941] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#bae6fd] text-[#082f49] text-xs font-bold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>In / Lưu PDF</span>
@@ -3766,7 +3766,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     href={pdfModalState.doc.source_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#003b5c] text-[#B6DFED] text-xs font-semibold border border-[#B6DFED]/30"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#082f49]/55 text-[#bae6fd] text-xs font-semibold border border-[#bae6fd]/30"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>Nguồn đối chiếu</span>
@@ -3782,7 +3782,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       detail: null,
                     })
                   }
-                  className="p-1.5 rounded-lg hover:bg-[#003b5c] text-[#B6DFED] cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-[#082f49]/40 text-[#bae6fd] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3823,7 +3823,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
                 {pdfModalState.loading ? (
                   <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-500 font-sans">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#002941]" />
+                    <Loader2 className="w-6 h-6 animate-spin text-[#0ea5e9]" />
                     <span className="text-xs">
                       Đang dựng bản in toàn văn...
                     </span>
@@ -3859,49 +3859,49 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             top: `${floatingRef.top}px`,
             left: `${floatingRef.left}px`,
           }}
-          className="fixed z-50 w-[380px] max-w-[92vw] sl-surface rounded-2xl shadow-2xl border-2 border-[#002941] dark:border-[#B6DFED] transition-all duration-150"
+          className="fixed z-50 w-[380px] max-w-[92vw] sl-surface rounded-2xl shadow-2xl border-2 border-[#075985] dark:border-[#bae6fd] transition-all duration-150"
         >
           {floatingRef.placement === "right" && (
             <div
               style={{ top: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -left-[9px] w-4 h-4 rotate-45 bg-[#002941] border-l-2 border-b-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -left-[9px] w-4 h-4 rotate-45 bg-[#075985] border-l-2 border-b-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
           {floatingRef.placement === "left" && (
             <div
               style={{ top: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -right-[9px] w-4 h-4 rotate-45 bg-[#002941] border-r-2 border-t-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -right-[9px] w-4 h-4 rotate-45 bg-[#075985] border-r-2 border-t-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
           {floatingRef.placement === "bottom" && (
             <div
               style={{ left: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -top-[9px] w-4 h-4 rotate-45 bg-[#002941] border-l-2 border-t-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -top-[9px] w-4 h-4 rotate-45 bg-[#075985] border-l-2 border-t-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
           {floatingRef.placement === "top" && (
             <div
               style={{ left: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -bottom-[9px] w-4 h-4 rotate-45 sl-surface border-r-2 border-b-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -bottom-[9px] w-4 h-4 rotate-45 sl-surface border-r-2 border-b-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
 
-          <div className="relative bg-[#002941] text-white px-4 py-2.5 rounded-t-[14px] flex items-center justify-between gap-2 border-b border-[#B6DFED]/30">
+          <div className="relative bg-[#075985] text-white px-4 py-2.5 rounded-t-[14px] flex items-center justify-between gap-2 border-b border-[#bae6fd]/30">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md bg-[#B6DFED] text-[#002941] text-[11px] font-extrabold">
+              <span className="px-2 py-0.5 rounded-md bg-[#bae6fd] text-[#082f49] text-[11px] font-extrabold">
                 {floatingRef.clauseNumber
                   ? `Khoản ${floatingRef.clauseNumber} `
                   : ""}
                 Điều {floatingRef.articleNumber}
               </span>
-              <span className="text-xs font-semibold text-[#B6DFED] truncate max-w-[170px]">
+              <span className="text-xs font-semibold text-[#bae6fd] truncate max-w-[170px]">
                 {floatingRef.docNumber}
               </span>
             </div>
             <button
               type="button"
               onClick={closeFloatingRef}
-              className="p-1 rounded-lg hover:bg-[#003b5c] text-[#B6DFED] transition cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[#082f49]/40 text-[#bae6fd] transition cursor-pointer"
               title="Đóng"
             >
               <X className="w-4 h-4" />
@@ -3960,7 +3960,7 @@ const FilterChip: React.FC<{ label: string; onRemove: () => void }> = ({
   label,
   onRemove,
 }) => (
-  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#002941] text-[#B6DFED] text-xs font-bold">
+  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#075985] text-[#bae6fd] text-xs font-bold">
     <span>{label}</span>
     <button
       type="button"

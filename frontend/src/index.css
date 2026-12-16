@@ -4,58 +4,83 @@
 
 :root,
 .theme-light {
-  --sl-navy: #002941;
-  --sl-navy-deep: #001b2b;
-  --sl-navy-mid: #003d5e;
-  --sl-ice: #b6dfed;
-  --sl-ice-soft: #d6eef7;
-  --sl-ice-subtle: #eaf6fb;
-  --sl-ice-border: #82c3dc;
+  /* Design Tokens màu sắc từ DESIGN.md (Sky - Bright blue tone) */
+  --ds-primary: #0ea5e9;
+  --ds-primary-strong: #075985;
+  --ds-primary-soft: #bae6fd;
+  --ds-accent: #0ea5e9;
+  --ds-surface: #e0f2fe;
+  --ds-surface-muted: #bae6fd;
+  --ds-text: #082f49;
+  --ds-border: #075985;
+  --ds-success: #16a34a;
+  --ds-warning: #d97706;
+  --ds-danger: #dc2626;
 
-  /* Nền sáng đồng bộ 100% từ trên xuống dưới theo sắc xanh băng #B6DFED & chữ xanh đậm #002941 */
-  --sl-bg-page: #e5f3f9;
-  --sl-bg-header: linear-gradient(135deg, #c5e6f3 0%, #daf0f8 55%, #b6dfed 100%);
-  --sl-bg-hero: linear-gradient(180deg, #cce9f5 0%, #dff2f9 55%, #e5f3f9 100%);
-  --sl-bg-matrix: #f4fafd;
-  --sl-bg-matrix-footer: #dff1f8;
-  --sl-bg-surface: #fbfeff;
-  --sl-bg-elevated: #edf7fb;
-  --sl-bg-muted: #d9eef7;
+  --sl-navy: #075985;
+  --sl-navy-deep: #082f49;
+  --sl-navy-mid: #0ea5e9;
+  --sl-ice: #bae6fd;
+  --sl-ice-soft: #e0f2fe;
+  --sl-ice-subtle: #f0f9ff;
+  --sl-ice-border: #075985;
+
+  /* Nền sáng đồng bộ theo bộ màu Sky (#e0f2fe / #bae6fd / #0ea5e9 / #075985 / #082f49) */
+  --sl-bg-page: #e0f2fe;
+  --sl-bg-header: linear-gradient(135deg, #bae6fd 0%, #e0f2fe 55%, #bae6fd 100%);
+  --sl-bg-hero: linear-gradient(180deg, #bae6fd 0%, #d4eefc 55%, #e0f2fe 100%);
+  --sl-bg-matrix: #f4faff;
+  --sl-bg-matrix-footer: #d4eefc;
+  --sl-bg-surface: #fafdff;
+  --sl-bg-elevated: #e6f5fe;
+  --sl-bg-muted: #bae6fd;
   --sl-bg-input: #ffffff;
 
-  --sl-text-primary: #002941;
-  --sl-text-secondary: #0b4668;
-  --sl-text-muted: #3c6984;
-  --sl-border: #a8d6e7;
-  --sl-border-strong: #75bcd8;
-  --sl-shadow: 0 10px 28px -10px rgba(0, 41, 65, 0.12);
+  --sl-text-primary: #082f49;
+  --sl-text-secondary: #075985;
+  --sl-text-muted: #0369a1;
+  --sl-border: rgba(7, 89, 133, 0.25);
+  --sl-border-strong: rgba(7, 89, 133, 0.5);
+  --sl-shadow: 0 10px 28px -10px rgba(8, 47, 73, 0.12);
 }
 
 .theme-dark {
-  --sl-navy: #002941;
-  --sl-navy-deep: #001320;
-  --sl-navy-mid: #003a5c;
-  --sl-ice: #b6dfed;
-  --sl-ice-soft: rgba(182, 223, 237, 0.15);
-  --sl-ice-subtle: rgba(182, 223, 237, 0.08);
-  --sl-ice-border: rgba(182, 223, 237, 0.34);
+  --ds-primary: #0ea5e9;
+  --ds-primary-strong: #075985;
+  --ds-primary-soft: #bae6fd;
+  --ds-accent: #0ea5e9;
+  --ds-surface: #082f49;
+  --ds-surface-muted: #075985;
+  --ds-text: #e0f2fe;
+  --ds-border: #0ea5e9;
+  --ds-success: #16a34a;
+  --ds-warning: #d97706;
+  --ds-danger: #dc2626;
 
-  /* Nền tối đồng bộ 100% từ trên xuống dưới theo sắc xanh biển sâu #002941 & điểm nhấn #B6DFED */
-  --sl-bg-page: #03131f;
-  --sl-bg-header: linear-gradient(135deg, #001c2d 0%, #002941 60%, #003452 100%);
-  --sl-bg-hero: linear-gradient(180deg, #001e30 0%, #002941 60%, #041928 100%);
-  --sl-bg-matrix: #001d2e;
-  --sl-bg-matrix-footer: #001421;
-  --sl-bg-surface: #062134;
-  --sl-bg-elevated: #0a2b42;
-  --sl-bg-muted: #0e3550;
-  --sl-bg-input: #041826;
+  --sl-navy: #075985;
+  --sl-navy-deep: #041929;
+  --sl-navy-mid: #0ea5e9;
+  --sl-ice: #bae6fd;
+  --sl-ice-soft: rgba(186, 230, 253, 0.16);
+  --sl-ice-subtle: rgba(186, 230, 253, 0.08);
+  --sl-ice-border: rgba(186, 230, 253, 0.36);
 
-  --sl-text-primary: #f2f9fc;
-  --sl-text-secondary: #b6dfed;
-  --sl-text-muted: #7da9bf;
-  --sl-border: rgba(182, 223, 237, 0.22);
-  --sl-border-strong: rgba(182, 223, 237, 0.42);
+  /* Nền tối đồng bộ theo sắc Sky sâu (#082f49 / #075985 / #0ea5e9 / #bae6fd) */
+  --sl-bg-page: #041929;
+  --sl-bg-header: linear-gradient(135deg, #052035 0%, #082f49 60%, #075985 100%);
+  --sl-bg-hero: linear-gradient(180deg, #052238 0%, #082f49 60%, #051d30 100%);
+  --sl-bg-matrix: #062338;
+  --sl-bg-matrix-footer: #041827;
+  --sl-bg-surface: #082f49;
+  --sl-bg-elevated: #0a3a5a;
+  --sl-bg-muted: #075985;
+  --sl-bg-input: #051e31;
+
+  --sl-text-primary: #f0f9ff;
+  --sl-text-secondary: #bae6fd;
+  --sl-text-muted: #7dd3fc;
+  --sl-border: rgba(186, 230, 253, 0.22);
+  --sl-border-strong: rgba(14, 165, 233, 0.48);
   --sl-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.55);
 }
 
@@ -67,7 +92,7 @@
   }
 }
 
-/* Các lớp tiện ích giao diện đồng bộ Sáng / Tối theo bộ màu #002941 & #B6DFED */
+/* Các lớp tiện ích giao diện đồng bộ Sáng / Tối theo bộ màu Sky DESIGN.md */
 .sl-page {
   background-color: var(--sl-bg-page);
   color: var(--sl-text-primary);
@@ -122,13 +147,13 @@
 }
 
 .sl-input:focus {
-  border-color: #002941;
-  box-shadow: 0 0 0 3px rgba(182, 223, 237, 0.35);
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25);
 }
 
 .theme-dark .sl-input:focus {
-  border-color: #b6dfed;
-  box-shadow: 0 0 0 3px rgba(182, 223, 237, 0.2);
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.28);
 }
 
 .sl-text-primary {
@@ -152,26 +177,27 @@
 }
 
 .sl-btn-primary {
-  background-color: #002941;
+  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
   color: #ffffff;
-  border: 1px solid rgba(182, 223, 237, 0.35);
+  border: 1px solid #075985;
   transition: all 0.15s ease;
 }
 
 .sl-btn-primary:hover {
-  background-color: #003b5c;
-  border-color: #b6dfed;
+  background: #075985;
+  border-color: #0ea5e9;
 }
 
 .theme-dark .sl-btn-primary {
-  background-color: #b6dfed;
-  color: #002941;
-  border: 1px solid #b6dfed;
+  background: #0ea5e9;
+  color: #ffffff;
+  border: 1px solid #bae6fd;
   font-weight: 700;
 }
 
 .theme-dark .sl-btn-primary:hover {
-  background-color: #cce9f3;
+  background: #38bdf8;
+  color: #082f49;
 }
 
 .sl-badge-ice {
@@ -181,7 +207,7 @@
 }
 
 .theme-dark .sl-badge-ice {
-  color: #b6dfed;
+  color: #bae6fd;
 }
 
 /* Định dạng thẻ dẫn chiếu chéo pháp luật (.legal-ref) được sinh từ parser.py */
@@ -192,41 +218,41 @@
   margin: 0 2px;
   border-radius: 6px;
   font-weight: 600;
-  color: #002941;
-  background-color: #d8eef7;
-  border-bottom: 2px solid #002941;
+  color: #082f49;
+  background-color: #e0f2fe;
+  border-bottom: 2px solid #0ea5e9;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .legal-ref:hover,
 .legal-ref-active {
-  background-color: #002941;
-  color: #b6dfed;
-  border-bottom-color: #b6dfed;
-  box-shadow: 0 2px 8px rgba(0, 41, 65, 0.25);
+  background-color: #075985;
+  color: #e0f2fe;
+  border-bottom-color: #0ea5e9;
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.28);
 }
 
 .theme-dark .legal-ref {
-  color: #b6dfed;
-  background-color: rgba(182, 223, 237, 0.16);
-  border-bottom: 2px solid #b6dfed;
+  color: #bae6fd;
+  background-color: rgba(14, 165, 233, 0.18);
+  border-bottom: 2px solid #0ea5e9;
 }
 
 .theme-dark .legal-ref:hover,
 .theme-dark .legal-ref-active {
-  background-color: #b6dfed;
-  color: #002941;
+  background-color: #0ea5e9;
+  color: #082f49;
   border-bottom-color: #ffffff;
 }
 
 /* Hiệu ứng tô nổi bật cho điều khoản dẫn truyền trực tiếp khớp với chủ thể câu hỏi */
 .legal-ref-propagated {
   background-color: #fef08a !important;
-  color: #002941 !important;
+  color: #082f49 !important;
   font-weight: 700;
-  border-bottom: 2px solid #ca8a04 !important;
-  box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.35);
+  border-bottom: 2px solid #d97706 !important;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.35);
 }
 
 /* Định dạng tách đoạn dễ đọc cho điểm a), b), b.1), b.2), gạch đầu dòng và bảng biểu pháp luật */
@@ -287,22 +313,22 @@
 
 .legal-table-header th,
 .legal-table th {
-  background-color: #002941;
-  color: #b6dfed;
+  background-color: #075985;
+  color: #e0f2fe;
   font-weight: 700;
 }
 
 .theme-light .legal-table-header th,
 .theme-light .legal-table th {
-  background-color: #cdeaf4;
-  color: #002941;
+  background-color: #bae6fd;
+  color: #082f49;
 }
 
 .legal-table tr:nth-child(even) td {
   background-color: var(--sl-ice-subtle);
 }
 
-/* Custom scrollbar đồng bộ màu #002941 & #B6DFED */
+/* Custom scrollbar đồng bộ màu Sky (#075985 & #0ea5e9) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -313,14 +339,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #88bdd1;
+  background: #38bdf8;
   border-radius: 9999px;
 }
 
 .theme-dark ::-webkit-scrollbar-thumb {
-  background: #1b4d6b;
+  background: #075985;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #002941;
+  background: #0ea5e9;
 }

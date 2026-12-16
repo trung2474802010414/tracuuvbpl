@@ -90,7 +90,7 @@ function renderInlineSegments(line: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-[#002941]/10 dark:bg-[#B6DFED]/15 font-mono text-[11.5px]"
+          className="px-1.5 py-0.5 rounded bg-[#075985]/12 dark:bg-[#bae6fd]/15 font-mono text-[11.5px]"
         >
           {part.slice(1, -1)}
         </code>
@@ -676,7 +676,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
     if (msg.sender_role === "system") {
       return (
         <div key={msg.id} className="flex justify-center my-1.5 px-2">
-          <div className="max-w-[92%] px-3 py-1.5 rounded-xl bg-[#B6DFED]/30 border border-[#75bcd8]/35 text-[11px] sl-text-secondary text-center leading-snug break-words">
+          <div className="max-w-[92%] px-3 py-1.5 rounded-xl bg-[#bae6fd]/40 border border-[#075985]/30 text-[11px] sl-text-secondary text-center leading-snug break-words">
             {renderInlineSegments(msg.content)}
           </div>
         </div>
@@ -708,7 +708,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
               </>
             ) : (
               <>
-                <Bot className="w-3.5 h-3.5 text-[#0b4668] dark:text-[#B6DFED]" />
+                <Bot className="w-3.5 h-3.5 text-[#0ea5e9] dark:text-[#bae6fd]" />
                 <span className="font-semibold">Trợ lý SmartLegal</span>
                 <span>• {formatTimeShort(msg.created_at)}</span>
               </>
@@ -720,7 +720,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
         <div
           className={`max-w-[88%] rounded-2xl px-4 py-2.5 shadow-2xs ${
             isUser
-              ? "bg-[#002941] text-white rounded-tr-xs"
+              ? "bg-[#075985] text-white rounded-tr-xs"
               : isExpert
               ? "bg-emerald-50/90 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-100 border border-emerald-500/45 rounded-tl-xs"
               : "sl-surface border rounded-tl-xs"
@@ -730,7 +730,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
 
           {/* Thẻ Căn cứ pháp lý tinh gọn */}
           {msg.citations && msg.citations.length > 0 && (
-            <div className="mt-2.5 pt-2 border-t border-[#75bcd8]/30 space-y-1">
+            <div className="mt-2.5 pt-2 border-t border-[#075985]/25 space-y-1">
               <div className="text-[10.5px] font-bold sl-text-muted flex items-center gap-1">
                 <BookOpen className="w-3 h-3" />
                 <span>Căn cứ pháp lý:</span>
@@ -747,7 +747,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                         cit.clause_number
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg sl-elevated border hover:border-[#002941] dark:hover:border-[#B6DFED] text-[11px] font-semibold sl-text-primary transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg sl-elevated border hover:border-[#0ea5e9] dark:hover:border-[#bae6fd] text-[11px] font-semibold sl-text-primary transition cursor-pointer"
                     title={`${cit.article_title} — ${cit.doc_title} (${cit.status})`}
                   >
                     <span
@@ -771,11 +771,11 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           {allowExpertCTA &&
             msg.suggest_expert &&
             visitorDetail?.session.mode === "ai" && (
-              <div className="mt-2.5 pt-2 border-t border-[#75bcd8]/30">
+              <div className="mt-2.5 pt-2 border-t border-[#075985]/25">
                 <button
                   type="button"
                   onClick={() => setShowHandoverForm(true)}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#002941] text-[#B6DFED] hover:opacity-95 text-xs font-bold transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#075985] text-[#bae6fd] hover:opacity-95 text-xs font-bold transition cursor-pointer"
                 >
                   <Headset className="w-3.5 h-3.5" />
                   <span>Nhắn tin trực tiếp với Luật sư</span>
@@ -798,7 +798,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
       <button
         type="button"
         onClick={() => onToggleOpen(true)}
-        className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#002941] text-[#B6DFED] shadow-2xl border border-[#B6DFED]/50 hover:scale-[1.02] transition cursor-pointer"
+        className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#075985] text-[#bae6fd] shadow-2xl border border-[#bae6fd]/50 hover:scale-[1.02] transition cursor-pointer"
       >
         <div className="relative">
           <MessageSquareText className="w-5 h-5" />
@@ -817,16 +817,16 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
 
   return (
     <div
-      className={`fixed bottom-4 right-4 z-50 flex flex-col rounded-2xl sl-surface border border-[#75bcd8] shadow-2xl overflow-hidden transition-all duration-200 ${
+      className={`fixed bottom-4 right-4 z-50 flex flex-col rounded-2xl sl-surface border border-[#075985]/45 shadow-2xl overflow-hidden transition-all duration-200 ${
         expanded || viewMode === "expert"
           ? "w-[calc(100vw-2rem)] sm:w-[820px] h-[min(86vh,670px)]"
           : "w-[calc(100vw-2rem)] sm:w-[420px] h-[min(82vh,590px)]"
       }`}
     >
       {/* THANH HEADER DUY NHẤT, TINH GỌN, DỄ NHÌN */}
-      <div className="bg-[#002941] text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div className="bg-[#075985] text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#B6DFED]/15 border border-[#B6DFED]/35 flex items-center justify-center text-[#B6DFED] shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#bae6fd]/15 border border-[#bae6fd]/35 flex items-center justify-center text-[#bae6fd] shrink-0">
             {viewMode === "expert" ? (
               <ShieldCheck className="w-4 h-4" />
             ) : currentVisitorMode === "ai" ? (
@@ -845,7 +845,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                 ? "Đang kết nối Luật sư..."
                 : "Tư vấn Pháp luật"}
             </div>
-            <div className="text-[10.5px] text-[#B6DFED]/80 truncate flex items-center gap-1.5">
+            <div className="text-[10.5px] text-[#bae6fd]/85 truncate flex items-center gap-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                   currentVisitorMode === "expert_active"
@@ -873,7 +873,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHandoverForm((prev) => !prev)}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#B6DFED] text-[#002941] text-[11px] font-extrabold hover:opacity-95 transition cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#bae6fd] text-[#082f49] text-[11px] font-extrabold hover:opacity-95 transition cursor-pointer"
               >
                 <Headset className="w-3.5 h-3.5" />
                 <span>Gặp Luật sư</span>
@@ -899,7 +899,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                 setShowHandoverForm(false);
               }}
               disabled={sending}
-              className="p-1.5 rounded-lg text-[#B6DFED]/85 hover:bg-white/10 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-[#bae6fd]/85 hover:bg-white/10 transition cursor-pointer"
               title="Tạo cuộc trò chuyện mới"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -914,8 +914,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
             }
             className={`relative p-1.5 rounded-lg transition cursor-pointer ${
               viewMode === "expert"
-                ? "bg-[#B6DFED] text-[#002941]"
-                : "text-[#B6DFED]/85 hover:bg-white/10"
+                ? "bg-[#bae6fd] text-[#082f49]"
+                : "text-[#bae6fd]/85 hover:bg-white/10"
             }`}
             title={
               viewMode === "visitor"
@@ -934,7 +934,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="p-1.5 rounded-lg text-[#B6DFED]/85 hover:bg-white/10 transition cursor-pointer hidden sm:inline-flex"
+            className="p-1.5 rounded-lg text-[#bae6fd]/85 hover:bg-white/10 transition cursor-pointer hidden sm:inline-flex"
             title={expanded ? "Thu gọn" : "Mở rộng"}
           >
             {expanded ? (
@@ -947,7 +947,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           <button
             type="button"
             onClick={() => onToggleOpen(false)}
-            className="p-1.5 rounded-lg text-[#B6DFED]/85 hover:bg-white/10 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-[#bae6fd]/85 hover:bg-white/10 transition cursor-pointer"
             title="Đóng"
           >
             <X className="w-4 h-4" />
@@ -1036,7 +1036,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                       type="button"
                       onClick={() => void handleSendVisitorMsg(prompt)}
                       disabled={sending}
-                      className="text-left text-[11.5px] px-3 py-1.5 rounded-full sl-surface border hover:border-[#002941] dark:hover:border-[#B6DFED] sl-text-primary font-medium transition cursor-pointer"
+                      className="text-left text-[11.5px] px-3 py-1.5 rounded-full sl-surface border hover:border-[#0ea5e9] dark:hover:border-[#bae6fd] sl-text-primary font-medium transition cursor-pointer"
                     >
                       {prompt}
                     </button>
@@ -1107,7 +1107,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                 className="w-full max-w-sm p-6 rounded-2xl sl-surface border space-y-4 shadow-md"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#002941] text-[#B6DFED] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#075985] text-[#bae6fd] flex items-center justify-center">
                     <Scale className="w-5 h-5" />
                   </div>
                   <div>
@@ -1213,7 +1213,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                         onClick={() => setExpertFilter("all")}
                         className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
                           expertFilter === "all"
-                            ? "bg-[#002941] text-[#B6DFED]"
+                            ? "bg-[#075985] text-[#bae6fd]"
                             : "sl-elevated sl-text-secondary"
                         }`}
                       >
@@ -1224,7 +1224,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                         onClick={() => setExpertFilter("needs_expert")}
                         className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
                           expertFilter === "needs_expert"
-                            ? "bg-[#002941] text-[#B6DFED]"
+                            ? "bg-[#075985] text-[#bae6fd]"
                             : "sl-elevated sl-text-secondary"
                         }`}
                       >
@@ -1251,8 +1251,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                               }}
                               className={`w-full text-left p-2.5 transition cursor-pointer ${
                                 active
-                                  ? "bg-[#B6DFED]/45 dark:bg-[#B6DFED]/15"
-                                  : "hover:bg-[#B6DFED]/20"
+                                  ? "bg-[#bae6fd]/55 dark:bg-[#bae6fd]/15"
+                                  : "hover:bg-[#bae6fd]/25"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
@@ -1326,7 +1326,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                                 <button
                                   type="button"
                                   onClick={handleStartEditCustomer}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md sl-elevated border text-[10.5px] font-bold sl-text-secondary hover:border-[#002941] cursor-pointer shrink-0"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md sl-elevated border text-[10.5px] font-bold sl-text-secondary hover:border-[#0ea5e9] cursor-pointer shrink-0"
                                   title="Đặt tên hoặc ghi chú cho người khách này"
                                 >
                                   <Pencil className="w-2.5 h-2.5" />
@@ -1340,7 +1340,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                                   onClick={() =>
                                     void handleExpertSwitchMode("ai")
                                   }
-                                  className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#002941] cursor-pointer shrink-0"
+                                  className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#0ea5e9] cursor-pointer shrink-0"
                                 >
                                   Hoàn tất (Trả về AI)
                                 </button>
@@ -1445,7 +1445,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                               type="button"
                               onClick={() => void handleSaveLawyerDisplayName()}
                               disabled={!lawyerDisplayName.trim()}
-                              className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#002941] cursor-pointer disabled:opacity-45 shrink-0 flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg sl-elevated border text-[11px] font-bold sl-text-primary hover:border-[#0ea5e9] cursor-pointer disabled:opacity-45 shrink-0 flex items-center gap-1"
                             >
                               {lawyerNameSaved ? (
                                 <>

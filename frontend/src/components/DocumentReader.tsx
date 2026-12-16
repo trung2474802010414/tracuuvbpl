@@ -514,7 +514,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
         {/* Hàng 1: Chọn Lĩnh vực & Chọn Văn bản trong lưới 12 cột có min-w-0 chống tràn */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           <div className="md:col-span-4 min-w-0 flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#002941] text-[#B6DFED] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#075985] text-[#bae6fd] flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
             </div>
             <select
@@ -590,7 +590,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
           <div className="flex flex-wrap items-center gap-2 min-w-0 text-xs">
             {docDetail ? (
               <>
-                <span className="px-2 py-0.5 rounded-md bg-[#002941] text-[#B6DFED] font-extrabold shrink-0">
+                <span className="px-2 py-0.5 rounded-md bg-[#075985] text-[#bae6fd] font-extrabold shrink-0">
                   {docDetail.document.doc_number}
                 </span>
                 <span className="px-2 py-0.5 rounded-md sl-badge-ice font-bold shrink-0">
@@ -623,7 +623,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                   onClick={() => setFontScale(fs.id)}
                   className={`px-2 py-0.5 rounded-lg font-bold transition cursor-pointer ${
                     fontScale === fs.id
-                      ? "bg-[#002941] text-[#B6DFED]"
+                      ? "bg-[#075985] text-[#bae6fd]"
                       : "sl-text-secondary"
                   }`}
                 >
@@ -647,7 +647,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                 href={docDetail.document.source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl sl-elevated border text-xs font-bold sl-text-primary hover:border-[#002941]"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl sl-elevated border text-xs font-bold sl-text-primary hover:border-[#0ea5e9]"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Nguồn gốc</span>
@@ -679,7 +679,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                   <BookOpen className="w-4 h-4 sl-text-secondary" />
                   <span>Mục lục Chương & Điều</span>
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#002941] text-[#B6DFED] text-[11px] font-extrabold">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#075985] text-[#bae6fd] text-[11px] font-extrabold">
                   {docDetail.chapters.reduce(
                     (acc, ch) => acc + ch.articles.length,
                     0
@@ -755,7 +755,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                               }
                               className={`w-full text-left px-3.5 py-2.5 text-xs transition flex items-start gap-2 cursor-pointer ${
                                 isSelected
-                                  ? "bg-[#002941] text-[#B6DFED] font-bold border-l-4 border-[#B6DFED]"
+                                  ? "bg-[#075985] text-[#bae6fd] font-bold border-l-4 border-[#0ea5e9]"
                                   : "sl-text-primary hover:opacity-85"
                               }`}
                             >
@@ -784,21 +784,21 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
           >
             {/* Hộp Thể thức Hành chính Đầu Văn bản */}
             <div className="sl-surface rounded-2xl border overflow-hidden">
-              <div className="bg-[#002941] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#B6DFED]/25">
+              <div className="bg-[#075985] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#bae6fd]/25">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-[#B6DFED] text-[#002941] text-xs font-extrabold">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-[#bae6fd] text-[#082f49] text-xs font-extrabold">
                     {docDetail.document.doc_number}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-[#003b5c] text-[#B6DFED] text-xs font-bold border border-[#B6DFED]/30">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-[#0ea5e9]/25 text-[#e0f2fe] text-xs font-bold border border-[#bae6fd]/35">
                     {docDetail.document.doc_type}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#001827] text-[#B6DFED] text-xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#082f49] text-[#bae6fd] text-xs">
                     <Landmark className="w-3 h-3" />
                     {docDetail.document.issuing_body}
                   </span>
                 </div>
 
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#B6DFED]/20 text-[#B6DFED] border border-[#B6DFED]/40 text-xs font-bold">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#bae6fd]/20 text-[#bae6fd] border border-[#bae6fd]/40 text-xs font-bold">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {docDetail.document.status}
                 </span>
@@ -810,7 +810,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                     <div className="font-extrabold uppercase sl-text-primary">
                       {docDetail.document.issuing_body}
                     </div>
-                    <div className="w-20 h-0.5 bg-[#002941] dark:bg-[#B6DFED] mx-auto opacity-40" />
+                    <div className="w-20 h-0.5 bg-[#075985] dark:bg-[#bae6fd] mx-auto opacity-40" />
                     <div className="sl-text-secondary font-semibold">
                       Số: {docDetail.document.doc_number}
                     </div>
@@ -822,7 +822,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                     <div className="font-bold sl-text-secondary">
                       Độc lập - Tự do - Hạnh phúc
                     </div>
-                    <div className="w-28 h-0.5 bg-[#002941] dark:bg-[#B6DFED] mx-auto opacity-40" />
+                    <div className="w-28 h-0.5 bg-[#075985] dark:bg-[#bae6fd] mx-auto opacity-40" />
                     <div className="sl-text-muted italic">
                       Ban hành: {formatDateVN(docDetail.document.issued_date)} •
                       Hiệu lực:{" "}
@@ -851,16 +851,16 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
             {/* Danh sách Chương & Điều */}
             {docDetail.chapters.map((chapter) => (
               <div key={chapter.chapter_number} className="space-y-4">
-                <div className="bg-[#002941] text-white rounded-2xl px-5 py-3.5 shadow-sm border border-[#B6DFED]/30 flex items-center justify-between">
+                <div className="bg-[#075985] text-white rounded-2xl px-5 py-3.5 shadow-sm border border-[#bae6fd]/30 flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#B6DFED]">
+                    <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#bae6fd]">
                       {chapter.chapter_number}
                     </div>
                     <div className="text-sm sm:text-base font-bold text-white">
                       {chapter.chapter_title}
                     </div>
                   </div>
-                  <span className="text-xs text-[#B6DFED]/80 font-semibold">
+                  <span className="text-xs text-[#bae6fd]/85 font-semibold">
                     {chapter.articles.length} Điều
                   </span>
                 </div>
@@ -875,13 +875,13 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                       id={`article-${article.article_number}`}
                       className={`sl-surface rounded-2xl border transition p-5 sm:p-6 ${
                         isArticleHighlighted
-                          ? "border-[#002941] dark:border-[#B6DFED] ring-2 ring-[#B6DFED]/40"
+                          ? "border-[#0ea5e9] dark:border-[#bae6fd] ring-2 ring-[#0ea5e9]/35"
                           : ""
                       }`}
                     >
                       <div className="border-b sl-border pb-3 mb-4 flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-base sm:text-lg font-extrabold sl-text-primary flex items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-[#002941] text-[#B6DFED] text-xs sm:text-sm font-extrabold">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#075985] text-[#bae6fd] text-xs sm:text-sm font-extrabold">
                             Điều {article.article_number}
                           </span>
                           <span>{article.article_title}</span>
@@ -953,51 +953,51 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
             top: `${floatingRef.top}px`,
             left: `${floatingRef.left}px`,
           }}
-          className="fixed z-50 w-[380px] max-w-[92vw] sl-surface rounded-2xl shadow-2xl border-2 border-[#002941] dark:border-[#B6DFED] transition-all duration-150"
+          className="fixed z-50 w-[380px] max-w-[92vw] sl-surface rounded-2xl shadow-2xl border-2 border-[#075985] dark:border-[#bae6fd] transition-all duration-150"
         >
           {/* Mũi tên nhỏ chỉ trực tiếp vào từ dẫn chiếu */}
           {floatingRef.placement === "right" && (
             <div
               style={{ top: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -left-[9px] w-4 h-4 rotate-45 bg-[#002941] border-l-2 border-b-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -left-[9px] w-4 h-4 rotate-45 bg-[#075985] border-l-2 border-b-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
           {floatingRef.placement === "left" && (
             <div
               style={{ top: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -right-[9px] w-4 h-4 rotate-45 bg-[#002941] border-r-2 border-t-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -right-[9px] w-4 h-4 rotate-45 bg-[#075985] border-r-2 border-t-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
           {floatingRef.placement === "bottom" && (
             <div
               style={{ left: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -top-[9px] w-4 h-4 rotate-45 bg-[#002941] border-l-2 border-t-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -top-[9px] w-4 h-4 rotate-45 bg-[#075985] border-l-2 border-t-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
           {floatingRef.placement === "top" && (
             <div
               style={{ left: `${floatingRef.arrowOffset - 7}px` }}
-              className="absolute -bottom-[9px] w-4 h-4 rotate-45 sl-surface border-r-2 border-b-2 border-[#002941] dark:border-[#B6DFED]"
+              className="absolute -bottom-[9px] w-4 h-4 rotate-45 sl-surface border-r-2 border-b-2 border-[#075985] dark:border-[#bae6fd]"
             />
           )}
 
           {/* Header Popup */}
-          <div className="relative bg-[#002941] text-white px-4 py-2.5 rounded-t-[14px] flex items-center justify-between gap-2 border-b border-[#B6DFED]/30">
+          <div className="relative bg-[#075985] text-white px-4 py-2.5 rounded-t-[14px] flex items-center justify-between gap-2 border-b border-[#bae6fd]/30">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md bg-[#B6DFED] text-[#002941] text-[11px] font-extrabold">
+              <span className="px-2 py-0.5 rounded-md bg-[#bae6fd] text-[#082f49] text-[11px] font-extrabold">
                 {floatingRef.clauseNumber
                   ? `Khoản ${floatingRef.clauseNumber} `
                   : ""}
                 Điều {floatingRef.articleNumber}
               </span>
-              <span className="text-xs font-semibold text-[#B6DFED] truncate max-w-[170px]">
+              <span className="text-xs font-semibold text-[#bae6fd] truncate max-w-[170px]">
                 {floatingRef.docNumber}
               </span>
             </div>
             <button
               type="button"
               onClick={closeFloatingRef}
-              className="p-1 rounded-lg hover:bg-[#003b5c] text-[#B6DFED] transition cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[#082f49]/40 text-[#bae6fd] transition cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1033,7 +1033,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
                         floatingRef.data!.article_number
                       )
                     }
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#002941] text-[#B6DFED] text-[11px] font-bold shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#075985] text-[#bae6fd] text-[11px] font-bold shrink-0 cursor-pointer"
                   >
                     <span>Đi tới</span>
                     <ArrowUpRight className="w-3 h-3" />

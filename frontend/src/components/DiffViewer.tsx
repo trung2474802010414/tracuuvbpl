@@ -583,7 +583,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
       <div className="sl-hero px-6 py-5 border-b space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#002941] text-[#B6DFED] text-[11px] font-extrabold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#075985] text-[#bae6fd] text-[11px] font-extrabold uppercase tracking-wider">
               <FileDiff className="w-3.5 h-3.5" />
               <span>Theo dõi sửa đổi bổ sung</span>
             </div>
@@ -604,7 +604,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                 setOldText(newText);
                 setNewText(tempText);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl sl-surface border sl-border-strong text-xs font-bold sl-text-primary hover:border-[#002941] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl sl-surface border sl-border-strong text-xs font-bold sl-text-primary hover:border-[#0ea5e9] transition cursor-pointer"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               <span>Đảo chiều</span>
@@ -616,7 +616,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                 if (activeClause) applyClauseToDiff(activeClause);
                 else handleSelectPreset(selectedPresetId);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl sl-surface border sl-border-strong text-xs font-bold sl-text-primary hover:border-[#002941] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl sl-surface border sl-border-strong text-xs font-bold sl-text-primary hover:border-[#0ea5e9] transition cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Khôi phục gốc</span>
@@ -703,8 +703,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                 onClick={() => setOnlyWithHistory((prev) => !prev)}
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                   onlyWithHistory
-                    ? "bg-[#002941] text-[#B6DFED] border-[#002941]"
-                    : "sl-elevated sl-text-secondary sl-border hover:border-[#002941]"
+                    ? "bg-[#075985] text-[#bae6fd] border-[#075985]"
+                    : "sl-elevated sl-text-secondary sl-border hover:border-[#0ea5e9]"
                 }`}
                 title="Chỉ hiển thị các điều khoản đã có sẵn văn bản trước sửa đổi"
               >
@@ -855,8 +855,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                         onClick={() => handleSelectSearchResult(item)}
                         className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition cursor-pointer flex items-start justify-between gap-2 ${
                           isCurrent
-                            ? "bg-[#002941] text-[#B6DFED] border-[#002941]"
-                            : "sl-elevated sl-border sl-text-primary hover:border-[#002941]"
+                            ? "bg-[#075985] text-[#bae6fd] border-[#075985]"
+                            : "sl-elevated sl-border sl-text-primary hover:border-[#0ea5e9]"
                         }`}
                       >
                         <div className="min-w-0">
@@ -866,7 +866,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                           </div>
                           <div
                             className={`text-[11px] truncate ${
-                              isCurrent ? "text-[#B6DFED]/80" : "sl-text-muted"
+                              isCurrent ? "text-[#bae6fd]/85" : "sl-text-muted"
                             }`}
                           >
                             {item.content_raw}
@@ -893,7 +893,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
           <div className="flex flex-wrap items-center gap-2.5">
             {hasComparableOld ? (
               <>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#002941] text-[#B6DFED]">
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#075985] text-[#bae6fd]">
                   <span>Tỷ lệ thay đổi: {stats.changedRate}%</span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25">
@@ -922,8 +922,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
               onClick={() => setOnlyChangedLines((p) => !p)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                 onlyChangedLines
-                  ? "bg-[#002941] text-[#B6DFED] border-[#002941]"
-                  : "sl-surface sl-border sl-text-secondary hover:border-[#002941]"
+                  ? "bg-[#075985] text-[#bae6fd] border-[#075985]"
+                  : "sl-surface sl-border sl-text-secondary hover:border-[#0ea5e9]"
               }`}
             >
               <span>
@@ -985,7 +985,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
         {/* KẾT QUẢ HIỂN THỊ SONG SONG 2 CỘT — DỊU MẮT, NGẮT ĐOẠN THOÁNG */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-2xl border sl-border overflow-hidden flex flex-col">
-            <div className="bg-[#002941] text-rose-200 px-4 py-2.5 text-xs font-bold uppercase flex items-center justify-between">
+            <div className="bg-[#075985] text-rose-200 px-4 py-2.5 text-xs font-bold uppercase flex items-center justify-between">
               <span>Nội dung trước sửa đổi</span>
               <span className="text-[10px] font-medium normal-case text-rose-200/80">
                 Màu đỏ gạch ngang = đã lược bỏ
@@ -1038,7 +1038,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
           </div>
 
           <div className="rounded-2xl border sl-border overflow-hidden flex flex-col">
-            <div className="bg-[#002941] text-emerald-200 px-4 py-2.5 text-xs font-bold uppercase flex items-center justify-between">
+            <div className="bg-[#075985] text-emerald-200 px-4 py-2.5 text-xs font-bold uppercase flex items-center justify-between">
               <span>Nội dung sửa đổi, bổ sung</span>
               <span className="text-[10px] font-medium normal-case text-emerald-200/80">
                 {hasComparableOld
