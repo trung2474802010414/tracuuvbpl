@@ -533,8 +533,12 @@ async def run_turbo_bulk_ingest(
                     ]
                     vecs = await asyncio.to_thread(embedder.encode_batch, texts_e, 32)
 
-                async with conn.transaction():
-                    await insert_document_and_clauses(conn, doc_meta, parsed_clauses, vecs)
+                try:
+                    async with conn.transaction():
+                        await insert_document_and_clauses(conn, doc_meta, parsed_clauses, vecs)
+                except Exception as doc_exc:
+                    logger.warning("Bỏ qua văn bản lỗi định dạng [%s]: %s", doc_num, doc_exc)
+                    continue
 
                 existing_clause_counts[norm_k] = len(parsed_clauses)
                 if iid:
@@ -667,8 +671,12 @@ async def run_turbo_bulk_ingest(
                         ]
                         vecs = await asyncio.to_thread(embedder.encode_batch, texts_e, 32)
 
-                    async with conn.transaction():
-                        await insert_document_and_clauses(conn, doc_meta, parsed_clauses, vecs)
+                    try:
+                        async with conn.transaction():
+                            await insert_document_and_clauses(conn, doc_meta, parsed_clauses, vecs)
+                    except Exception as doc_exc:
+                        logger.warning("Bỏ qua văn bản lỗi định dạng [%s]: %s", q_doc_num, doc_exc)
+                        continue
 
                     existing_clause_counts[norm_k] = len(parsed_clauses)
                     ingested_clauses += len(parsed_clauses)

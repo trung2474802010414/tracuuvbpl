@@ -90,11 +90,13 @@ export async function searchLegalClauses(params: {
  * 2. Lấy danh sách văn bản quy phạm pháp luật
  */
 export async function fetchDocuments(
-  docType?: string
+  docType?: string,
+  limit?: number
 ): Promise<LegalDocument[]> {
   const response = await apiClient.get<LegalDocument[]>("/documents", {
     params: {
       doc_type: docType && docType !== "ALL" ? docType : undefined,
+      limit: limit && limit > 0 ? limit : undefined,
     },
   });
   return response.data;

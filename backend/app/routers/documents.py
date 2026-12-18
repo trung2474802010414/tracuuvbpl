@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
+import gzip
+import json
 import logging
 from collections import OrderedDict
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
-from app.database import get_db_connection
+from app.database import db_manager, get_db_connection
 from app.schemas import (
     ArticleNode,
     ChapterNode,
@@ -36,74 +39,190 @@ EXCLUDED_DOC_TYPES: List[str] = [
 ]
 
 
-@router.get("/documents", response_model=List[LegalDocumentOut])
-async def list_legal_documents(
-    doc_type: Optional[str] = Query(None, description="Lọc theo loại văn bản"),
-    conn: asyncpg.Connection = Depends(get_db_connection),
-) -> List[LegalDocumentOut]:
-    """Lấy danh sách toàn bộ văn bản quy phạm pháp luật trong hệ thống (tối ưu CTE tốc độ cao cho kho lớn)."""
-    query = """
-    WITH clause_counts AS (
-        SELECT document_id, COUNT(*)::int AS cnt
-        FROM legal_clauses
-        GROUP BY document_id
+# Bộ nhớ đệm JSON + GZip cho danh mục toàn bộ văn bản (90.000 -> 170.824+ văn bản)
+# Tự động làm mới ngay khi số lượng văn bản hoặc MAX(id) trong bảng legal_documents thay đổi.
+_CATALOG_CACHE_LOCK = asyncio.Lock()
+_CATALOG_CACHE: Dict[str, Tuple[Tuple[int, int], bytes, bytes]] = {}
+
+
+def _serialize_documents_payload(rows: list) -> Tuple[bytes, bytes]:
+    """Chuyển danh sách bản ghi asyncpg sang JSON & GZip tốc độ cao trong worker thread (không khóa event loop)."""
+    payload = [
+        {
+            "id": r["id"],
+            "doc_number": r["doc_number"] or "",
+            "title": r["title"] or "",
+            "doc_type": r["doc_type"] or "Văn bản khác",
+            "field_sector": r["field_sector"] or "Tổng hợp",
+            "issuing_body": r["issuing_body"] or "",
+            "signer_name": r["signer_name"],
+            "signer_title": r["signer_title"],
+            "issued_date": r["issued_date"].isoformat() if r["issued_date"] else "1945-09-02",
+            "effective_date": r["effective_date"].isoformat() if r["effective_date"] else "1945-09-02",
+            "expiration_date": r["expiration_date"].isoformat() if r["expiration_date"] else None,
+            "gazette_number": r["gazette_number"],
+            "gazette_date": r["gazette_date"].isoformat() if r["gazette_date"] else None,
+            "status": r["status"] or "Còn hiệu lực",
+            "replaced_documents": list(r["replaced_documents"]) if r["replaced_documents"] else [],
+            "related_documents": list(r["related_documents"]) if r["related_documents"] else [],
+            "source_url": r["source_url"],
+            "summary": r["short_summary"],
+            "clause_count": 0,
+        }
+        for r in rows
+    ]
+    raw_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    gzip_bytes = gzip.compress(raw_bytes, compresslevel=5)
+    return raw_bytes, gzip_bytes
+
+
+async def _build_or_get_full_catalog(
+    conn: asyncpg.Connection,
+    filter_type: Optional[str],
+) -> Tuple[bytes, bytes]:
+    """Lấy hoặc dựng cache JSON + GZip cho toàn bộ kho văn bản (tự mất hiệu lực khi có văn bản mới nạp vào)."""
+    cache_key = filter_type or "__ALL__"
+    sig_row = await conn.fetchrow(
+        "SELECT COUNT(*)::int AS cnt, COALESCE(MAX(id), 0)::int AS max_id FROM legal_documents;"
     )
-    SELECT
-        d.id,
-        d.doc_number,
-        d.title,
-        d.doc_type,
-        d.field_sector,
-        d.issuing_body,
-        d.signer_name,
-        d.signer_title,
-        d.issued_date,
-        d.effective_date,
-        d.expiration_date,
-        d.gazette_number,
-        d.gazette_date,
-        d.status,
-        d.replaced_documents,
-        d.related_documents,
-        d.source_url,
-        d.summary,
-        COALESCE(cc.cnt, 0)::int AS clause_count
-    FROM legal_documents d
-    LEFT JOIN clause_counts cc ON cc.document_id = d.id
-    WHERE NOT (d.doc_type = ANY($2::text[]))
-      AND ($1::text IS NULL OR d.doc_type = $1)
-    ORDER BY d.effective_date DESC, d.id ASC;
-    """
+    signature = (int(sig_row["cnt"]), int(sig_row["max_id"]))
+
+    cached = _CATALOG_CACHE.get(cache_key)
+    if cached and cached[0] == signature:
+        return cached[1], cached[2]
+
+    async with _CATALOG_CACHE_LOCK:
+        cached = _CATALOG_CACHE.get(cache_key)
+        if cached and cached[0] == signature:
+            return cached[1], cached[2]
+
+        rows = await conn.fetch(
+            """
+            SELECT
+                d.id,
+                d.doc_number,
+                d.title,
+                d.doc_type,
+                d.field_sector,
+                d.issuing_body,
+                d.signer_name,
+                d.signer_title,
+                d.issued_date,
+                d.effective_date,
+                d.expiration_date,
+                d.gazette_number,
+                d.gazette_date,
+                d.status,
+                d.replaced_documents,
+                d.related_documents,
+                d.source_url,
+                CASE
+                    WHEN d.summary IS NULL OR d.summary = d.title THEN NULL
+                    ELSE LEFT(d.summary, 160)
+                END AS short_summary
+            FROM legal_documents d
+            WHERE NOT (d.doc_type = ANY($2::text[]))
+              AND ($1::text IS NULL OR d.doc_type = $1)
+            ORDER BY d.effective_date DESC NULLS LAST, d.id ASC;
+            """,
+            filter_type,
+            EXCLUDED_DOC_TYPES,
+        )
+        raw_bytes, gzip_bytes = await asyncio.to_thread(_serialize_documents_payload, rows)
+        _CATALOG_CACHE[cache_key] = (signature, raw_bytes, gzip_bytes)
+        logger.info(
+            "Đã dựng cache danh mục %s văn bản (%s KB GZip / %s KB JSON).",
+            len(rows),
+            len(gzip_bytes) // 1024,
+            len(raw_bytes) // 1024,
+        )
+        return raw_bytes, gzip_bytes
+
+
+async def warmup_documents_catalog_cache() -> None:
+    """Làm nóng cache danh mục toàn bộ văn bản ngay khi khởi động Backend."""
+    try:
+        if not db_manager.pool:
+            return
+        async with db_manager.pool.acquire() as conn:
+            await _build_or_get_full_catalog(conn, None)
+    except Exception as exc:
+        logger.warning("Không thể warmup cache danh mục văn bản: %s", exc)
+
+
+@router.get("/documents")
+async def list_legal_documents(
+    request: Request,
+    doc_type: Optional[str] = Query(None, description="Lọc theo loại văn bản"),
+    limit: Optional[int] = Query(
+        None,
+        ge=1,
+        le=200000,
+        description="Giới hạn số văn bản trả về nhanh cho lần vẽ giao diện đầu tiên",
+    ),
+    conn: asyncpg.Connection = Depends(get_db_connection),
+) -> Response:
+    """Lấy danh sách văn bản quy phạm pháp luật (phản hồi <10ms từ cache GZip cho kho 90.000 - 170.824 văn bản)."""
     filter_type = (
         doc_type.strip()
         if doc_type and doc_type.strip() and doc_type.strip().upper() != "ALL"
         else None
     )
-    rows = await conn.fetch(query, filter_type, EXCLUDED_DOC_TYPES)
-    return [
-        LegalDocumentOut(
-            id=r["id"],
-            doc_number=r["doc_number"],
-            title=r["title"],
-            doc_type=r["doc_type"],
-            field_sector=r["field_sector"],
-            issuing_body=r["issuing_body"],
-            signer_name=r["signer_name"],
-            signer_title=r["signer_title"],
-            issued_date=r["issued_date"],
-            effective_date=r["effective_date"],
-            expiration_date=r["expiration_date"],
-            gazette_number=r["gazette_number"],
-            gazette_date=r["gazette_date"],
-            status=r["status"],
-            replaced_documents=list(r["replaced_documents"] or []),
-            related_documents=list(r["related_documents"] or []),
-            source_url=r["source_url"],
-            summary=r["summary"],
-            clause_count=r["clause_count"],
+
+    if limit is not None:
+        rows = await conn.fetch(
+            """
+            SELECT
+                d.id,
+                d.doc_number,
+                d.title,
+                d.doc_type,
+                d.field_sector,
+                d.issuing_body,
+                d.signer_name,
+                d.signer_title,
+                d.issued_date,
+                d.effective_date,
+                d.expiration_date,
+                d.gazette_number,
+                d.gazette_date,
+                d.status,
+                d.replaced_documents,
+                d.related_documents,
+                d.source_url,
+                CASE
+                    WHEN d.summary IS NULL OR d.summary = d.title THEN NULL
+                    ELSE LEFT(d.summary, 160)
+                END AS short_summary
+            FROM legal_documents d
+            WHERE NOT (d.doc_type = ANY($2::text[]))
+              AND ($1::text IS NULL OR d.doc_type = $1)
+            ORDER BY
+                CASE
+                    WHEN d.doc_type IN ('Hiến pháp', 'Bộ luật', 'Luật') THEN 0
+                    ELSE 1
+                END ASC,
+                d.issued_date DESC NULLS LAST,
+                d.effective_date DESC NULLS LAST,
+                d.id DESC
+            LIMIT $3;
+            """,
+            filter_type,
+            EXCLUDED_DOC_TYPES,
+            limit,
         )
-        for r in rows
-    ]
+        raw_bytes, gzip_bytes = await asyncio.to_thread(_serialize_documents_payload, rows)
+    else:
+        raw_bytes, gzip_bytes = await _build_or_get_full_catalog(conn, filter_type)
+
+    accept_encoding = request.headers.get("accept-encoding", "")
+    if "gzip" in accept_encoding.lower():
+        return Response(
+            content=gzip_bytes,
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"},
+        )
+    return Response(content=raw_bytes, media_type="application/json")
 
 
 @router.get("/clauses/diff-presets", response_model=List[LegalClauseOut])

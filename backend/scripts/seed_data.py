@@ -1489,6 +1489,8 @@ async def ensure_tvpl_schema_columns(conn: asyncpg.Connection) -> None:
         """,
         "CREATE INDEX IF NOT EXISTS idx_legal_documents_title_tsv ON legal_documents USING GIN (title_tsv);",
         "CREATE INDEX IF NOT EXISTS idx_legal_documents_doc_type_status ON legal_documents (doc_type, status);",
+        "DROP INDEX IF EXISTS idx_clauses_doc_arttitle_clause;",
+        "CREATE INDEX IF NOT EXISTS idx_clauses_doc_arttitle_md5_clause ON legal_clauses (document_id, md5(LOWER(TRIM(article_title))), clause_number);",
     ]
     for stmt in alter_statements:
         await conn.execute(stmt)
@@ -1616,9 +1618,9 @@ async def insert_document_and_clauses(
         vec = embeddings[idx] if (embeddings is not None and idx < len(embeddings)) else None
         vec_literal = vector_to_pg_literal(vec) if vec is not None else None
         safe_ch_num = str(clause.chapter_number or "Chương I").strip()[:50]
-        safe_ch_title = str(clause.chapter_title or "Quy định chung").strip()
+        safe_ch_title = str(clause.chapter_title or "Quy định chung").strip()[:300]
         safe_art_num = max(1, min(99999, int(clause.article_number)))
-        safe_art_title = str(clause.article_title or f"Điều {safe_art_num}").strip()
+        safe_art_title = str(clause.article_title or f"Điều {safe_art_num}").strip()[:400]
         safe_clause_num = max(1, min(99999, int(clause.clause_number)))
         safe_content_raw = str(clause.content_raw or "").strip()[:30000]
         safe_content_html = str(clause.content_html or safe_content_raw).strip()[:45000]

@@ -39,10 +39,13 @@ EXCLUDED_DOC_TYPES = [
 
 
 async def ensure_diff_history_indexes(conn: asyncpg.Connection) -> None:
+    # Xóa chỉ mục B-tree trực tiếp trên TEXT `article_title` cũ vì điều khoản Quyết định/Thông tư
+    # có dòng tiêu đề dài > 8.191 bytes sẽ gây lỗi `index row requires ... bytes, maximum size is 8191`.
+    await conn.execute("DROP INDEX IF EXISTS idx_clauses_doc_arttitle_clause;")
     await conn.execute(
         """
-        CREATE INDEX IF NOT EXISTS idx_clauses_doc_arttitle_clause
-        ON legal_clauses (document_id, LOWER(TRIM(article_title)), clause_number);
+        CREATE INDEX IF NOT EXISTS idx_clauses_doc_arttitle_md5_clause
+        ON legal_clauses (document_id, md5(LOWER(TRIM(article_title))), clause_number);
         """
     )
     await conn.execute(
@@ -80,6 +83,7 @@ async def backfill_amendment_history(
             JOIN legal_clauses c_old
               ON c_old.document_id = d_old.id
              AND c_old.clause_number = c_new.clause_number
+             AND md5(LOWER(TRIM(c_old.article_title))) = md5(LOWER(TRIM(c_new.article_title)))
              AND LOWER(TRIM(c_old.article_title)) = LOWER(TRIM(c_new.article_title))
             WHERE NOT (d_new.doc_type = ANY($1::text[]))
               AND cardinality(d_new.replaced_documents) > 0

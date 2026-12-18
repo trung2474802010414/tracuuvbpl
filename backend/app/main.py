@@ -13,6 +13,7 @@ from typing import AsyncGenerator, Dict
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -35,8 +36,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Quản lý vòng đời kết nối PostgreSQL và khởi chạy bộ nạp dữ liệu tự động 30 phút/lần."""
     logger.info("Khởi động Smart Legal Search & Research Platform API...")
     await db_manager.connect()
+    try:
+        async with db_manager.pool.acquire() as init_conn:
+            await init_conn.execute("DROP INDEX IF EXISTS idx_clauses_doc_arttitle_clause;")
+            await init_conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_clauses_doc_arttitle_md5_clause
+                ON legal_clauses (document_id, md5(LOWER(TRIM(article_title))), clause_number);
+                """
+            )
+    except Exception as idx_exc:
+        logger.warning("Không thể chuẩn hóa chỉ mục article_title khi khởi động: %s", idx_exc)
     await chat.ensure_chat_tables()
     asyncio.create_task(chat.warmup_chat_engine())
+    asyncio.create_task(documents.warmup_documents_catalog_cache())
     # Tải trước mô hình BAAI/bge-m3 ở luồng nền để truy vấn AI đầu tiên không phải chờ nạp trọng số
     threading.Thread(target=lambda: get_embedder()._load_model(), daemon=True).start()
     ingest_scheduler.start()
@@ -63,6 +76,9 @@ cors_origins_env = os.getenv(
     "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
 )
 allowed_origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
+
+# Nén GZip tự động cho các payload JSON lớn (giảm ~12-15 lần dung lượng danh mục 90.000+ văn bản qua Cloudflare Tunnel)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
 app.add_middleware(
     CORSMiddleware,

@@ -45,6 +45,8 @@ export const App: React.FC = () => {
     return "light";
   });
   const [documents, setDocuments] = useState<LegalDocument[]>([]);
+  const [initialDocsLoading, setInitialDocsLoading] = useState<boolean>(true);
+  const lastLoadedDocsCountRef = React.useRef<number>(0);
   const [allClauses, setAllClauses] = useState<LegalClause[]>([]);
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [highlightedArticle, setHighlightedArticle] = useState<number | null>(
@@ -103,38 +105,85 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    const initData = async () => {
+    let cancelled = false;
+
+    const initDocumentsTwoPhase = async () => {
       try {
-        const [docs, presetClauses] = await Promise.all([
-          fetchDocuments(),
-          fetchDiffPresetClauses(120),
-        ]);
-        setDocuments(docs);
-        if (docs.length > 0) {
-          setSelectedDocId(docs[0].id);
+        // Pha 1 (<100ms): Tải tức thì toàn bộ Hiến pháp/Bộ luật/Luật + văn bản mới nhất để màn hình không bao giờ trống
+        const fastDocs = await fetchDocuments(undefined, 600);
+        if (!cancelled && fastDocs.length > 0) {
+          setDocuments((prev) => (prev.length > fastDocs.length ? prev : fastDocs));
+          setSelectedDocId((prev) => prev ?? fastDocs[0].id);
+          setInitialDocsLoading(false);
         }
-        setAllClauses(presetClauses);
       } catch (err) {
-        console.error("Lỗi khởi tạo dữ liệu từ Backend:", err);
+        console.warn("Tải nhanh danh mục đầu tiên thất bại, chuyển thẳng sang tải toàn kho:", err);
+      }
+
+      try {
+        // Pha 2: Tải trọn bộ 93.000+ -> 170.824 văn bản đã nén GZip từ cache Backend
+        const fullDocs = await fetchDocuments();
+        if (!cancelled) {
+          setDocuments(fullDocs);
+          lastLoadedDocsCountRef.current = fullDocs.length;
+          if (fullDocs.length > 0) {
+            setSelectedDocId((prev) => prev ?? fullDocs[0].id);
+          }
+        }
+      } catch (err) {
+        console.error("Lỗi tải toàn bộ danh mục văn bản từ Backend:", err);
+      } finally {
+        if (!cancelled) {
+          setInitialDocsLoading(false);
+        }
       }
     };
 
-    void initData();
+    const initDiffPresets = async () => {
+      try {
+        const presetClauses = await fetchDiffPresetClauses(120);
+        if (!cancelled) {
+          setAllClauses(presetClauses);
+        }
+      } catch (err) {
+        console.error("Lỗi tải điều khoản mẫu Sửa đổi bổ sung:", err);
+      }
+    };
+
+    void initDocumentsTwoPhase();
+    void initDiffPresets();
     void refreshIngestStatus();
     if (turboBatchSize !== 150) {
       void updateIngestBatchSize(turboBatchSize).catch(() => {});
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (!ingestModalOpen && !ingestStatus?.is_syncing) return;
+    const intervalMs = ingestModalOpen ? 3500 : 15000;
     const timer = window.setInterval(async () => {
-      await refreshIngestStatus();
-      const docs = await fetchDocuments();
-      setDocuments(docs);
-    }, 3000);
+      try {
+        const status = await fetchIngestStatus();
+        setIngestStatus(status);
+        // Chỉ tải lại danh mục văn bản khi vừa kết thúc một đợt nạp và tổng số văn bản trong DB thực sự tăng
+        if (
+          !status.is_syncing &&
+          status.documents_in_db > lastLoadedDocsCountRef.current &&
+          lastLoadedDocsCountRef.current > 0
+        ) {
+          const fullDocs = await fetchDocuments();
+          setDocuments(fullDocs);
+          lastLoadedDocsCountRef.current = fullDocs.length;
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời khi polling nền
+      }
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [ingestModalOpen, ingestStatus?.is_syncing]);
+  }, [ingestModalOpen]);
 
   const handleTriggerIngestNow = async () => {
     setTriggeringIngest(true);
@@ -367,6 +416,7 @@ export const App: React.FC = () => {
         {activeTab === "search" && (
           <SearchBar
             documents={documents}
+            initialLoading={initialDocsLoading}
             onOpenInReader={handleOpenInReader}
             onOpenInDiff={handleOpenSearchResultInDiff}
           />

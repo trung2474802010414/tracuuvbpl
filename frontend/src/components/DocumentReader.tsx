@@ -492,13 +492,17 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({
       ) {
         codesAndLaws.push(d);
       } else if (d.doc_type === "Nghị định") {
-        decrees.push(d);
+        if (decrees.length < 300 || d.id === activeDocId) {
+          decrees.push(d);
+        }
       } else {
-        circularsAndOthers.push(d);
+        if (circularsAndOthers.length < 350 || d.id === activeDocId) {
+          circularsAndOthers.push(d);
+        }
       }
     }
     return { codesAndLaws, decrees, circularsAndOthers };
-  }, [filteredDocuments]);
+  }, [filteredDocuments, activeDocId]);
 
   const fontClass =
     fontScale === "sm"

@@ -460,6 +460,8 @@ def parse_legal_document_text(
                 if not re.match(r"^\s*Điều\s+\d+", first_line, re.IGNORECASE):
                     ch_title = first_line.strip()
                     block_text = rest.strip()
+            if len(ch_title) > 240:
+                ch_title = ch_title[:237].rstrip() + "..."
             chapter_blocks.append((ch_num, ch_title or "Quy định chung", block_text))
     else:
         chapter_blocks.append(("Chương I", "Quy định chung", normalized_text))
@@ -476,12 +478,27 @@ def parse_legal_document_text(
                 else len(ch_body)
             )
             article_body = ch_body[art_start:art_end].strip()
+
+            # Trường hợp Quyết định / Nghị quyết viết thẳng toàn bộ nội dung ngay sau "Điều 1. ..." trên cùng 1 dòng:
+            # Chuyển phần văn xuôi dài về lại `article_body` để không mất nội dung và giữ tiêu đề Điều ngắn gọn.
+            if (not article_body and article_title) or len(article_title) > 180:
+                article_body = (
+                    f"{article_title}\n{article_body}".strip()
+                    if article_body
+                    else article_title
+                )
+                short_head = re.split(r"[:;\.\n]", article_title, maxsplit=1)[0].strip()
+                if 6 <= len(short_head) <= 120:
+                    article_title = short_head
+                else:
+                    article_title = article_title[:110].rsplit(" ", 1)[0].strip() + "..."
+
             if not article_body:
                 continue
             # Nếu tiêu đề Điều nằm ở dòng kế tiếp ngay sau "Điều X."
             if not article_title:
                 first_line, _, rest = article_body.partition("\n")
-                if rest and not re.match(r"^\s*\d+\.\s+", first_line):
+                if rest and len(first_line.strip()) <= 180 and not re.match(r"^\s*\d+\.\s+", first_line):
                     article_title = first_line.strip()
                     article_body = rest.strip()
                 else:
@@ -555,11 +572,6 @@ def parse_legal_document_text(
                 sec_num_token = sec_match.group(1) or sec_match.group(3) or str(s_idx + 1)
                 sec_title_raw = (sec_match.group(2) or sec_match.group(4) or "").strip()
                 article_num = s_idx + 1
-                article_title = (
-                    f"Mục {sec_num_token}. {sec_title_raw}".strip(". ")
-                    if sec_title_raw
-                    else f"Mục {sec_num_token}"
-                )
                 sec_start = sec_match.end()
                 sec_end = (
                     sec_matches[s_idx + 1].start()
@@ -567,6 +579,18 @@ def parse_legal_document_text(
                     else len(normalized_text)
                 )
                 sec_body = normalized_text[sec_start:sec_end].strip()
+                if (not sec_body and sec_title_raw) or len(sec_title_raw) > 180:
+                    sec_body = (
+                        f"{sec_title_raw}\n{sec_body}".strip()
+                        if sec_body
+                        else sec_title_raw
+                    )
+                    sec_title_raw = sec_title_raw[:110].rsplit(" ", 1)[0].strip() + "..."
+                article_title = (
+                    f"Mục {sec_num_token}. {sec_title_raw}".strip(". ")
+                    if sec_title_raw
+                    else f"Mục {sec_num_token}"
+                )
                 if not sec_body:
                     continue
                 split_parts = CLAUSE_SPLIT_RE.split("\n" + sec_body)

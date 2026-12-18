@@ -37,6 +37,7 @@ import type {
 
 interface SearchBarProps {
   documents: LegalDocument[];
+  initialLoading?: boolean;
   onOpenInReader: (
     docId: number,
     articleNumber: number,
@@ -1024,6 +1025,7 @@ function computeAnchoredPopoverPosition(rect: DOMRect): {
 
 export const SearchBar: React.FC<SearchBarProps> = ({
   documents,
+  initialLoading = false,
   onOpenInReader,
   onOpenInDiff,
 }) => {
@@ -1196,15 +1198,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   }, [visibleDocuments]);
 
   const allIssuingBodies = useMemo(() => {
-    const set = new Set<string>(
-      visibleDocuments.length === 0 ? DEFAULT_ISSUING_BODIES : []
-    );
+    if (visibleDocuments.length === 0) {
+      return sortIssuingBodiesList(new Set<string>(DEFAULT_ISSUING_BODIES));
+    }
+    const rawBodies = new Set<string>();
     for (const d of visibleDocuments) {
-      if (d.issuing_body) {
-        for (const p of splitIssuingBodyList(d.issuing_body)) {
-          const norm = normalizeIssuingBodyLabel(p);
-          if (norm) set.add(norm);
-        }
+      if (d.issuing_body) rawBodies.add(d.issuing_body);
+    }
+    const set = new Set<string>();
+    for (const raw of rawBodies) {
+      for (const p of splitIssuingBodyList(raw)) {
+        const norm = normalizeIssuingBodyLabel(p);
+        if (norm) set.add(norm);
       }
     }
     return sortIssuingBodiesList(set);
@@ -1225,17 +1230,30 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     const baseList = (() => {
       if (selectedDocTypes.length === 0) return allIssuingBodies;
       const allowedSet = new Set<string>();
+      const targetDocTypesLower = new Set(
+        selectedDocTypes.map((dt) => dt.trim().toLowerCase())
+      );
+      const rawPairs = new Map<string, Set<string>>();
+      for (const d of visibleDocuments) {
+        if (!d.doc_type || !d.issuing_body) continue;
+        const dtLower = d.doc_type.trim().toLowerCase();
+        if (!targetDocTypesLower.has(dtLower)) continue;
+        let bucket = rawPairs.get(dtLower);
+        if (!bucket) {
+          bucket = new Set<string>();
+          rawPairs.set(dtLower, bucket);
+        }
+        bucket.add(d.issuing_body);
+      }
+
       for (const dt of selectedDocTypes) {
         for (const b of DOC_TYPE_TO_ISSUING_BODIES[dt] || []) {
           allowedSet.add(b);
         }
-        for (const d of visibleDocuments) {
-          if (
-            d.doc_type &&
-            d.doc_type.trim().toLowerCase() === dt.trim().toLowerCase() &&
-            d.issuing_body
-          ) {
-            for (const part of splitIssuingBodyList(d.issuing_body)) {
+        const bucket = rawPairs.get(dt.trim().toLowerCase());
+        if (bucket) {
+          for (const rawBody of bucket) {
+            for (const part of splitIssuingBodyList(rawBody)) {
               const norm = normalizeIssuingBodyLabel(part);
               if (norm && isBodyAllowedForDocType(norm, dt)) {
                 allowedSet.add(norm);
@@ -3164,11 +3182,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </div>
       )}
 
-      {loading ? (
+      {loading || (initialLoading && documents.length === 0) ? (
         <div className="py-16 flex flex-col items-center justify-center gap-3 sl-text-muted">
           <Loader2 className="w-8 h-8 animate-spin sl-text-secondary" />
           <span className="text-sm font-medium">
-            Đang tra cứu văn bản và điều khoản pháp luật...
+            {loading
+              ? "Đang tra cứu văn bản và điều khoản pháp luật..."
+              : "Đang tải danh mục văn bản pháp luật..."}
           </span>
         </div>
       ) : totalItemsCount === 0 ? (

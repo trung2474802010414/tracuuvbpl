@@ -76,7 +76,7 @@ tasklist /FI "IMAGENAME eq cloudflared.exe" 2>nul | find /I "cloudflared.exe" >n
 if %ERRORLEVEL% EQU 0 goto tunnel_already_up
 
 echo [3/3] Dang ket noi Cloudflare Tunnel: https://tracuuvbpl.id.vn ...
-start "TraCuuVBPL Tunnel" /min "%CF_BIN%" tunnel run --url http://localhost:8000 tracuuvbpl
+start "TraCuuVBPL Tunnel" /min "%CF_BIN%" tunnel --protocol http2 run --url http://localhost:8000 tracuuvbpl
 ping -n 6 127.0.0.1 >nul
 goto all_done
 
